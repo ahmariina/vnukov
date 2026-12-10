@@ -14,7 +14,7 @@ function geography(){
  ]).then(([data,topo,d3])=>({features:topo.feature(data,data.objects.countries).features.filter(f=>String(f.id)!=='010'),d3})).catch(e=>{geographyPromise=null;throw e});
  return geographyPromise;
 }
-export function showTravelMap(root,trips,onTrip,{filter=true}={}){
+export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  disposeMap();const v=version;const section=el('section',null,'map-section atlas-map');root.append(section);
  const bar=el('div',null,'atlas-toolbar');section.append(bar);
  const year=el('select');year.setAttribute('aria-label','Год путешествий');year.append(new Option('Все годы',''));for(const y of [...new Set(trips.map(t=>t.year))].sort((a,b)=>b-a))year.append(new Option(String(y),String(y)));if(filter)bar.append(year);
@@ -25,14 +25,46 @@ export function showTravelMap(root,trips,onTrip,{filter=true}={}){
  const canvas=el('div',null,'atlas-canvas');section.append(canvas);const svg=svgEl('svg',{xmlns:NS,viewBox:'0 0 1000 560',role:'img','aria-label':'Карта посещённых мест',preserveAspectRatio:'xMidYMid meet'});canvas.append(svg);
  const tools=el('div',null,'atlas-zoom');tools.hidden=true;canvas.append(tools);for(const [label,factor] of [['+',.75],['−',1.33]]){const b=el('button',label);b.type='button';b.setAttribute('aria-label',label==='+'?'Приблизить':'Отдалить');b.onclick=()=>zoom(factor,.5,.5);tools.append(b)}
  const popup=el('div',null,'atlas-popup');popup.hidden=true;canvas.append(popup);
- const footer=el('div',null,'atlas-footer');section.append(footer);const status=el('span','Загружаем карту…');footer.append(status,el('span','Natural Earth','atlas-credit'));
- let mode='all',data=null,groups=[],projection=null,box=[0,0,1000,560],initial=box.slice(),full=false,dialog=null,drag=null,suppress=false,previousOverflow='';
+ const footer=el('div',null,'atlas-footer');section.append(footer);const status=el('span','Загружаем карту…');status.setAttribute('role','status');footer.append(status,el('span','Natural Earth','atlas-credit'));
+ let mode=route?'all':'world',data=null,groups=[],projection=null,box=[0,0,1000,560],initial=box.slice(),full=false,dialog=null,drag=null,suppress=false,previousOverflow='';
  function setBox(b){box=b;svg.setAttribute('viewBox',b.join(' '));drawMarkers()}
  function zoom(f,x,y){const w=Math.max(initial[2]/18,Math.min(initial[2]*2,box[2]*f));const h=w*box[3]/box[2];setBox([box[0]+(box[2]-w)*x,box[1]+(box[3]-h)*y,w,h]);popup.hidden=true}
  function getGroups(){return unique(trips.filter(t=>!year.value||String(t.year)===year.value).flatMap(t=>(t.geo||[]).map(p=>({...p,tripId:t.id,tripTitle:t.title,year:t.year}))).filter(p=>mode!=='ru'||['россия','russian federation','russia','ru'].includes(String(p.country||p.country_code||'').trim().toLowerCase())).filter(valid))}
  let markerLayer;
  function showPopup(g){popup.replaceChildren();const close=el('button','×','popup-close');close.type='button';close.setAttribute('aria-label','Закрыть');close.onclick=()=>popup.hidden=true;popup.append(close,el('strong',g[0].name));for(const x of [...new Map(g.map(x=>[x.tripId,x])).values()]){const b=el('button',x.tripTitle+' · '+x.year,'map-trip-link');b.type='button';b.onclick=()=>{closeFull();onTrip(x.tripId)};popup.append(b)}popup.hidden=false}
- function drawMarkers(){if(!markerLayer||!projection)return;markerLayer.replaceChildren();const scale=box[2]/1000;for(const g of groups){const p=g[0],xy=projection([Number(p.longitude),Math.max(-89.5,Math.min(89.5,Number(p.latitude)))]);if(!xy||!xy.every(Number.isFinite))continue;const [x,y]=xy;const mark=svgEl('g',{transform:'translate('+x+' '+y+') scale('+scale+')',tabindex:'0',role:'button','aria-label':p.name});mark.append(svgEl('circle',{r:13,fill:'#ff6943',opacity:.18}),svgEl('circle',{r:6.5,fill:'#f45b39',stroke:'#fff','stroke-width':2.4}));if(groups.length<=12){mark.append(svgEl('text',{x:0,y:-15,'text-anchor':'middle',fill:'#19344f',stroke:'#fff','stroke-width':3,'paint-order':'stroke', 'font-size':13,'font-weight':650,'font-family':'Arial, sans-serif'},p.name))}mark.addEventListener('click',e=>{e.stopPropagation();if(suppress)return;if(!full)openFull();showPopup(g)});mark.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!full)openFull();showPopup(g)}});markerLayer.append(mark)}}
+ function drawMarkers(){
+  if(!markerLayer||!projection)return;markerLayer.replaceChildren();
+  const r=svg.getBoundingClientRect(),px=Math.max(.001,Math.min((r.width||1000)/box[2],(r.height||560)/box[3])),scale=1/px;
+  const visible=groups.map(g=>({g,xy:projection([Number(g[0].longitude),Math.max(-89.5,Math.min(89.5,Number(g[0].latitude)))])})).filter(p=>p.xy&&p.xy.every(Number.isFinite));
+  const inside=([x,y],pad=0)=>x>=box[0]+pad&&x<=box[0]+box[2]-pad&&y>=box[1]+pad&&y<=box[1]+box[3]-pad;
+  if(route){
+   const ordered=(trips[0]?.geo||[]).slice().sort((a,b)=>(a.position||0)-(b.position||0));
+   for(let i=1;i<ordered.length;i++){const a=ordered[i-1],b=ordered[i];if(!valid(a)||!valid(b))continue;
+    const A=projection([Number(a.longitude),Math.max(-89.5,Math.min(89.5,Number(a.latitude)))]),B=projection([Number(b.longitude),Math.max(-89.5,Math.min(89.5,Number(b.latitude)))]);
+    if(!A||!B||![...A,...B].every(Number.isFinite))continue;
+    const d=Math.hypot(B[0]-A[0],B[1]-A[1]);if(d<scale*2||Math.abs(B[0]-A[0])>650)continue;
+    const lift=d*.22;
+    markerLayer.append(svgEl('path',{d:'M'+A.join(' ')+' Q'+((A[0]+B[0])/2)+' '+((A[1]+B[1])/2-lift*2)+' '+B.join(' '),fill:'none',stroke:'#215cce','stroke-width':1.8*scale,'stroke-dasharray':(5*scale)+' '+(5*scale),'stroke-linecap':'round','pointer-events':'none',opacity:.88}));
+   }
+  }
+  const occupied=visible.filter(p=>inside(p.xy)).map(({xy:[x,y]})=>[x-10*scale,y-10*scale,x+10*scale,y+10*scale]);
+  const intersects=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+  const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font='600 12px Arial, sans-serif';
+  const labels=svgEl('g',{'pointer-events':'none'});
+  for(const {g,xy:[x,y]} of visible){
+   const p=g[0],mark=svgEl('g',{transform:'translate('+x+' '+y+') scale('+scale+')',tabindex:'0',role:'button','aria-label':p.name});
+   mark.append(svgEl('circle',{r:9,fill:'#f45b39',opacity:.15}),svgEl('circle',{r:4.7,fill:'#f45b39',stroke:'#fff','stroke-width':1.8}));
+   mark.addEventListener('click',e=>{e.stopPropagation();if(suppress)return;if(!full)openFull();showPopup(g)});
+   mark.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!full)openFull();showPopup(g)}});markerLayer.append(mark);
+   if(!inside([x,y],8*scale))continue;
+   const w=((ctx?ctx.measureText(p.name).width:p.name.length*7)+10)*scale,h=18*scale;
+   const candidates=[[x-w/2,y-14*scale-h],[x+13*scale,y-h/2],[x-w-13*scale,y-h/2],[x-w/2,y+14*scale]];
+   for(const [lx,ly] of candidates){const b=[lx,ly,lx+w,ly+h];if(!inside([b[0],b[1]],3*scale)||!inside([b[2],b[3]],3*scale)||occupied.some(q=>intersects(b,q)))continue;
+    occupied.push(b);labels.append(svgEl('text',{x:lx+w/2,y:ly+12.5*scale,'text-anchor':'middle',fill:'#19344f',stroke:'#f7faff','stroke-width':2.8*scale,'stroke-linejoin':'round','paint-order':'stroke','font-size':12*scale,'font-weight':600,'font-family':'Arial, sans-serif'},p.name));break;
+   }
+  }
+  markerLayer.append(labels);
+ }
  function redraw(){if(!data||v!==version)return;groups=getGroups();popup.hidden=true;
  const {d3,features}=data;const coords=groups.map(g=>[Number(g[0].longitude),Math.max(-89.5,Math.min(89.5,Number(g[0].latitude)))]);
  let rotation=0;if(mode==='ru')rotation=-100;else if(mode==='all'&&coords.length){const rad=Math.PI/180;rotation=-Math.atan2(coords.reduce((a,p)=>a+Math.sin(p[0]*rad),0),coords.reduce((a,p)=>a+Math.cos(p[0]*rad),0))/rad}
@@ -42,12 +74,12 @@ export function showTravelMap(root,trips,onTrip,{filter=true}={}){
  for(const f of features){const d=path(f);if(d)lands.append(svgEl('path',{d,'vector-effect':'non-scaling-stroke'}))}svg.append(lands);
  markerLayer=svgEl('g');svg.append(markerLayer);
  let points=coords.map(projection);if(mode==='ru')points=[[19,41],[19,70],[100,78],[179,67],[180,50],[100,41],[-170,65]].map(projection);
- if(mode!=='world'&&points.length){const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;const w=Math.min(1000,Math.max(145,(Math.max(...xs)-Math.min(...xs))*1.55,(Math.max(...ys)-Math.min(...ys))*1.8*1000/560));initial=[cx-w/2,cy-w*560/2000,w,w*560/1000]}else initial=[0,0,1000,560];
- setBox(initial.slice());status.textContent=groups.length+' '+(groups.length===1?'место':groups.length>=2&&groups.length<=4?'места':'мест')+' на карте';
+ if(mode!=='world'&&points.length){const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;const w=Math.min(1000,Math.max(route?65:145,(Math.max(...xs)-Math.min(...xs))*(route?2:1.55),(Math.max(...ys)-Math.min(...ys))*(route?2.3:1.8)*1000/560));initial=[cx-w/2,cy-w*560/2000,w,w*560/1000]}else initial=[0,0,1000,560];
+ setBox(initial.slice());status.textContent='';
  }
- function openFull(){if(full||v!==version)return;full=true;dialog=el('dialog',null,'atlas-dialog');dialog.setAttribute('aria-label','Полноэкранная карта');document.body.append(dialog);dialog.append(section);previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';openBtn.textContent='×';openBtn.title='Закрыть карту';openBtn.setAttribute('aria-label','Закрыть полноэкранную карту');tools.hidden=false;dialog.addEventListener('cancel',e=>{e.preventDefault();closeFull()});dialog.showModal();}
- function closeFull(){if(!full)return;full=false;popup.hidden=true;tools.hidden=true;root.append(section);dialog.close();dialog.remove();dialog=null;document.body.style.overflow=previousOverflow;openBtn.textContent='⛶';openBtn.title='На весь экран';openBtn.setAttribute('aria-label','Открыть карту на весь экран')}
- cleanup=()=>{closeFull();section.remove()};
+ function openFull(){if(full||v!==version)return;full=true;dialog=el('dialog',null,'atlas-dialog');dialog.setAttribute('aria-label','Полноэкранная карта');document.body.append(dialog);dialog.append(section);previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';openBtn.textContent='×';openBtn.title='Закрыть карту';openBtn.setAttribute('aria-label','Закрыть полноэкранную карту');tools.hidden=false;dialog.addEventListener('cancel',e=>{e.preventDefault();closeFull()});dialog.showModal();requestAnimationFrame(drawMarkers);}
+ function closeFull(){if(!full)return;full=false;popup.hidden=true;tools.hidden=true;root.append(section);dialog.close();dialog.remove();dialog=null;document.body.style.overflow=previousOverflow;openBtn.textContent='⛶';openBtn.title='На весь экран';openBtn.setAttribute('aria-label','Открыть карту на весь экран');requestAnimationFrame(drawMarkers)}
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>drawMarkers()):null;observer?.observe(svg);cleanup=()=>{observer?.disconnect();closeFull();section.remove()};
  openBtn.onclick=()=>full?closeFull():openFull();
  svg.addEventListener('click',()=>{if(suppress)return;if(!full)openFull();else popup.hidden=true});
  svg.addEventListener('wheel',e=>{if(!full)return;e.preventDefault();const r=svg.getBoundingClientRect(),k=Math.min(r.width/box[2],r.height/box[3]),w=box[2]*k,h=box[3]*k;zoom(Math.exp(Math.max(-150,Math.min(150,e.deltaY))*.0025),Math.max(0,Math.min(1,(e.clientX-r.left-(r.width-w)/2)/w)),Math.max(0,Math.min(1,(e.clientY-r.top-(r.height-h)/2)/h)))},{passive:false});
@@ -62,7 +94,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true}={}){
  out.append(svgEl('text',{x:1860,y:1048,'text-anchor':'end',fill:'#657d99','font-family':'Arial, sans-serif','font-size':16},'Natural Earth'));
  url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)],{type:'image/svg+xml;charset=utf-8'}));const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});const c=document.createElement('canvas');c.width=1920;c.height=1080;c.getContext('2d').drawImage(img,0,0);const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!blob)throw Error('export');const download=URL.createObjectURL(blob),a=el('a');a.href=download;a.download='vnukov-map-'+(year.value||'all')+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),30000);
  }catch(e){status.textContent='Не удалось сохранить карту. Попробуйте ещё раз.'}finally{if(url)URL.revokeObjectURL(url);exportBtn.disabled=false}};
- for(const [id,label] of [['all','Мои места'],['ru','Россия'],['world','Мир']]){const b=el('button',label,'chip');b.type='button';b.setAttribute('aria-pressed',String(id===mode));b.onclick=()=>{mode=id;for(const x of modes.children)x.setAttribute('aria-pressed',String(x===b));redraw()};modes.append(b)}
+ for(const [id,label] of (route?[['all','Маршрут'],['world','Мир'],['ru','Россия']]:[['world','Мир'],['ru','Россия'],['all','Мои места']])){const b=el('button',label,'chip');b.type='button';b.setAttribute('aria-pressed',String(id===mode));b.onclick=()=>{mode=id;for(const x of modes.children)x.setAttribute('aria-pressed',String(x===b));redraw()};modes.append(b)}
  year.onchange=redraw;exportBtn.disabled=true;geography().then(d=>{if(v!==version)return;data=d;exportBtn.disabled=false;redraw()}).catch(()=>{if(v===version)status.textContent='Не удалось загрузить карту. Обновите страницу.'});
 }
 export function attachPlacePicker(root){
