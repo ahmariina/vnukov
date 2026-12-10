@@ -5,6 +5,8 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.te
 const valid=p=>p.latitude!=null&&p.longitude!=null&&Number.isFinite(Number(p.latitude))&&Number.isFinite(Number(p.longitude))&&Math.abs(Number(p.latitude))<=90&&Math.abs(Number(p.longitude))<=180;
 const unique=pts=>{const m=new Map();for(const p of pts){const key=Number(p.latitude).toFixed(5)+','+Number(p.longitude).toFixed(5);if(!m.has(key))m.set(key,[]);m.get(key).push(p)}return [...m.values()]};
 const NS='http://www.w3.org/2000/svg';
+const brandIcon="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><defs><linearGradient id=\"b\" x1=\"0\" y1=\"1\" x2=\"1\" y2=\"0\"><stop stop-color=\"#124cef\"/><stop offset=\".43\" stop-color=\"#5185f7\"/><stop offset=\".76\" stop-color=\"#ff9072\"/><stop offset=\"1\" stop-color=\"#ff6c38\"/></linearGradient><radialGradient id=\"c\" cx=\".9\" cy=\"1\" r=\".7\"><stop stop-color=\"#b39bff\"/><stop offset=\"1\" stop-color=\"#59cbf9\" stop-opacity=\"0\"/></radialGradient></defs><rect width=\"64\" height=\"64\" rx=\"17\" fill=\"url(#b)\"/><rect width=\"64\" height=\"64\" rx=\"17\" fill=\"url(#c)\"/><path d=\"M32 10 Q34 29 54 32 Q35 34 32 54 Q30 35 10 32 Q29 30 32 10Z\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\" stroke-linejoin=\"round\"/><circle cx=\"32\" cy=\"32\" r=\"4\" fill=\"#ff7548\"/></svg>";
+function placeCount(n){return n+' '+(n%100>=11&&n%100<=14?'мест':n%10===1?'место':n%10>=2&&n%10<=4?'места':'мест');}
 function svgEl(tag,attrs={},text){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))if(k!=='xmlns')n.setAttribute(k,String(v));if(text!=null)n.textContent=text;return n}
 function geography(){
  if(!geographyPromise)geographyPromise=Promise.all([
@@ -35,6 +37,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  function drawMarkers(){
   if(!markerLayer||!projection)return;markerLayer.replaceChildren();
   const r=svg.getBoundingClientRect(),px=Math.max(.001,Math.min((r.width||1000)/box[2],(r.height||560)/box[3])),scale=1/px;
+  const fontSize=route?20:12,markerRadius=route?7:4.7,haloRadius=route?13:9,markerStroke=route?2.5:1.8,labelGap=route?19:14;
   const visible=groups.map(g=>({g,xy:projection([Number(g[0].longitude),Math.max(-89.5,Math.min(89.5,Number(g[0].latitude)))])})).filter(p=>p.xy&&p.xy.every(Number.isFinite));
   const inside=([x,y],pad=0)=>x>=box[0]+pad&&x<=box[0]+box[2]-pad&&y>=box[1]+pad&&y<=box[1]+box[3]-pad;
   if(route){
@@ -43,24 +46,25 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
     const A=projection([Number(a.longitude),Math.max(-89.5,Math.min(89.5,Number(a.latitude)))]),B=projection([Number(b.longitude),Math.max(-89.5,Math.min(89.5,Number(b.latitude)))]);
     if(!A||!B||![...A,...B].every(Number.isFinite))continue;
     const d=Math.hypot(B[0]-A[0],B[1]-A[1]);if(d<scale*2||Math.abs(B[0]-A[0])>650)continue;
-    const lift=d*.22;
-    markerLayer.append(svgEl('path',{d:'M'+A.join(' ')+' Q'+((A[0]+B[0])/2)+' '+((A[1]+B[1])/2-lift*2)+' '+B.join(' '),fill:'none',stroke:'#215cce','stroke-width':1.8*scale,'stroke-dasharray':(5*scale)+' '+(5*scale),'stroke-linecap':'round','pointer-events':'none',opacity:.88}));
+    const dx=B[0]-A[0],dy=B[1]-A[1],sign=dx<0?-1:1,bulge=d*.7;
+    const cx=(A[0]+B[0])/2+sign*dy/d*bulge,cy=(A[1]+B[1])/2-sign*dx/d*bulge;
+    markerLayer.append(svgEl('path',{d:'M'+A.join(' ')+' Q'+cx+' '+cy+' '+B.join(' '),fill:'none',stroke:'#215cce','stroke-width':3.4*scale,'stroke-dasharray':(8*scale)+' '+(6*scale),'stroke-linecap':'round','pointer-events':'none',opacity:.88}));
    }
   }
-  const occupied=visible.filter(p=>inside(p.xy)).map(({xy:[x,y]})=>[x-10*scale,y-10*scale,x+10*scale,y+10*scale]);
+  const occupied=visible.filter(p=>inside(p.xy)).map(({xy:[x,y]})=>[x-(haloRadius+2)*scale,y-(haloRadius+2)*scale,x+(haloRadius+2)*scale,y+(haloRadius+2)*scale]);
   const intersects=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-  const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font='600 12px Arial, sans-serif';
+  const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font='600 '+fontSize+'px Arial, sans-serif';
   const labels=svgEl('g',{'pointer-events':'none'});
   for(const {g,xy:[x,y]} of visible){
    const p=g[0],mark=svgEl('g',{transform:'translate('+x+' '+y+') scale('+scale+')',tabindex:'0',role:'button','aria-label':p.name});
-   mark.append(svgEl('circle',{r:9,fill:'#f45b39',opacity:.15}),svgEl('circle',{r:4.7,fill:'#f45b39',stroke:'#fff','stroke-width':1.8}));
+   mark.append(svgEl('circle',{r:haloRadius,fill:'#f45b39',opacity:.15}),svgEl('circle',{r:markerRadius,fill:'#f45b39',stroke:'#fff','stroke-width':markerStroke}));
    mark.addEventListener('click',e=>{e.stopPropagation();if(suppress)return;if(!full)openFull();showPopup(g)});
    mark.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!full)openFull();showPopup(g)}});markerLayer.append(mark);
    if(!inside([x,y],8*scale))continue;
-   const w=((ctx?ctx.measureText(p.name).width:p.name.length*7)+10)*scale,h=18*scale;
-   const candidates=[[x-w/2,y-14*scale-h],[x+13*scale,y-h/2],[x-w-13*scale,y-h/2],[x-w/2,y+14*scale]];
+   const w=((ctx?ctx.measureText(p.name).width:p.name.length*fontSize*.6)+12)*scale,h=(fontSize+6)*scale;
+   const candidates=[[x-w/2,y-labelGap*scale-h],[x+labelGap*scale,y-h/2],[x-w-labelGap*scale,y-h/2],[x-w/2,y+labelGap*scale]];
    for(const [lx,ly] of candidates){const b=[lx,ly,lx+w,ly+h];if(!inside([b[0],b[1]],3*scale)||!inside([b[2],b[3]],3*scale)||occupied.some(q=>intersects(b,q)))continue;
-    occupied.push(b);labels.append(svgEl('text',{x:lx+w/2,y:ly+12.5*scale,'text-anchor':'middle',fill:'#19344f',stroke:'#f7faff','stroke-width':2.8*scale,'stroke-linejoin':'round','paint-order':'stroke','font-size':12*scale,'font-weight':600,'font-family':'Arial, sans-serif'},p.name));break;
+    occupied.push(b);labels.append(svgEl('text',{x:lx+w/2,y:ly+(fontSize+1)*scale,'text-anchor':'middle',fill:'#19344f',stroke:'#f7faff','stroke-width':(route?4:2.8)*scale,'stroke-linejoin':'round','paint-order':'stroke','font-size':fontSize*scale,'font-weight':600,'font-family':'Arial, sans-serif'},p.name));break;
    }
   }
   markerLayer.append(labels);
@@ -74,7 +78,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  for(const f of features){const d=path(f);if(d)lands.append(svgEl('path',{d,'vector-effect':'non-scaling-stroke'}))}svg.append(lands);
  markerLayer=svgEl('g');svg.append(markerLayer);
  let points=coords.map(projection);if(mode==='ru')points=[[19,41],[19,70],[100,78],[179,67],[180,50],[100,41],[-170,65]].map(projection);
- if(mode!=='world'&&points.length){const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;const w=Math.min(1000,Math.max(route?65:145,(Math.max(...xs)-Math.min(...xs))*(route?2:1.55),(Math.max(...ys)-Math.min(...ys))*(route?2.3:1.8)*1000/560));initial=[cx-w/2,cy-w*560/2000,w,w*560/1000]}else initial=[0,0,1000,560];
+ if(mode!=='world'&&points.length){const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;const w=Math.min(1000,Math.max(route?(points.length>1?12:65):145,(Math.max(...xs)-Math.min(...xs))*(route?2:1.55),(Math.max(...ys)-Math.min(...ys))*(route?2.3:1.8)*1000/560));initial=[cx-w/2,cy-w*560/2000,w,w*560/1000]}else initial=[0,0,1000,560];
  setBox(initial.slice());status.textContent='';
  }
  function openFull(){if(full||v!==version)return;full=true;dialog=el('dialog',null,'atlas-dialog');dialog.setAttribute('aria-label','Полноэкранная карта');document.body.append(dialog);dialog.append(section);previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';openBtn.textContent='×';openBtn.title='Закрыть карту';openBtn.setAttribute('aria-label','Закрыть полноэкранную карту');tools.hidden=false;dialog.addEventListener('cancel',e=>{e.preventDefault();closeFull()});dialog.showModal();requestAnimationFrame(drawMarkers);}
@@ -88,9 +92,11 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  for(const type of ['pointerup','pointercancel'])svg.addEventListener(type,()=>{drag=null;setTimeout(()=>suppress=false,0)});
  exportBtn.onclick=async()=>{if(!data)return;exportBtn.disabled=true;let url;try{
  const out=svgEl('svg',{xmlns:NS,width:1920,height:1080,viewBox:'0 0 1920 1080'});out.append(svgEl('rect',{width:1920,height:1080,fill:'#f7faff'}));
- out.append(svgEl('text',{x:60,y:76,fill:'#17232e','font-family':'Arial, sans-serif','font-size':42,'font-weight':700},'Внуков и там и тут'));
- out.append(svgEl('text',{x:60,y:121,fill:'#456488','font-family':'Arial, sans-serif','font-size':26},'Карта путешествий · '+(year.value||'Все годы')+' · '+groups.length+' мест'));
- const copy=svg.cloneNode(true);copy.setAttribute('x',40);copy.setAttribute('y',152);copy.setAttribute('width',1840);copy.setAttribute('height',870);copy.removeAttribute('role');out.append(copy);
+ const logo=document.importNode(new DOMParser().parseFromString(brandIcon,'image/svg+xml').documentElement,true);logo.setAttribute('x',60);logo.setAttribute('y',40);logo.setAttribute('width',92);logo.setAttribute('height',92);out.append(logo);
+ for(const [text,y] of [['Внуков',76],['и там и тут',119]])out.append(svgEl('text',{x:172,y,fill:'#131f30','font-family':'Arial, sans-serif','font-size':48,'font-weight':700,'letter-spacing':'-2'},text));
+ const subtitle=route?(trips[0]?.title||'Путешествие')+' · '+(trips[0]?.year||''):'Карта путешествий · '+(year.value||'Все годы');
+ out.append(svgEl('text',{x:60,y:177,fill:'#456488','font-family':'Arial, sans-serif','font-size':26},subtitle+' · '+placeCount(groups.length)));
+ const copy=svg.cloneNode(true);copy.setAttribute('x',40);copy.setAttribute('y',200);copy.setAttribute('width',1840);copy.setAttribute('height',820);copy.removeAttribute('role');out.append(copy);
  out.append(svgEl('text',{x:1860,y:1048,'text-anchor':'end',fill:'#657d99','font-family':'Arial, sans-serif','font-size':16},'Natural Earth'));
  url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(out)],{type:'image/svg+xml;charset=utf-8'}));const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});const c=document.createElement('canvas');c.width=1920;c.height=1080;c.getContext('2d').drawImage(img,0,0);const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!blob)throw Error('export');const download=URL.createObjectURL(blob),a=el('a');a.href=download;a.download='vnukov-map-'+(year.value||'all')+'.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),30000);
  }catch(e){status.textContent='Не удалось сохранить карту. Попробуйте ещё раз.'}finally{if(url)URL.revokeObjectURL(url);exportBtn.disabled=false}};
