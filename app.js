@@ -9,11 +9,34 @@ const get=async q=>{const {data,error}=await q;if(error)throw error;return data}
 const err=e=>{const el=document.querySelector('#message');if(el)el.textContent=e?.message||String(e);};
 const message='<p id="message" role="status" class="muted"></p>';
 const mapArt='<svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+Array.from({length:15},(_,i)=>'<path d="M-30 '+(i*15-80)+' Q60 '+(i*15+65)+' 180 '+(i*15-30)+' T430 '+(i*15+35)+'" fill="none" stroke="#90b5d1" stroke-width=".8" opacity=".8"/>').join('')+'<circle cx="285" cy="70" r="13" fill="#e1edf6" stroke="#f46c42" stroke-width="2"/><path d="M285 45v12m0 26v12m-25-25h12m26 0h12" stroke="#f46c42" stroke-width="2"/></svg>';
+let lastLinkRequest=0;
+const authParams=new URLSearchParams(location.hash.slice(1));
+const authQuery=new URLSearchParams(location.search);
+const linkError=authParams.get('error_code')||authQuery.get('error_code')||authParams.get('error')||authQuery.get('error');
+let initialAuthMessage=linkError?'Ссылка недействительна или уже использована. Запросите новую ссылку.':'';
+function authError(e){
+ if(e?.status===429||['over_email_send_rate_limit','over_request_rate_limit'].includes(e?.code))return 'Достигнут лимит отправки писем. Попробуйте позже.';
+ if(e?.code==='email_address_not_authorized'||/email address not authorized/i.test(e?.message||''))return 'Почтовый сервис пока не разрешает отправку на этот адрес.';
+ return 'Не удалось отправить ссылку. '+(e?.message||'Проверьте подключение и повторите попытку.');
+}
 function authScreen(email=''){
  nav.hidden=true;avatar.hidden=true;
- view.innerHTML='<div class="eyebrow">Личная география путешествий</div><section class="panel"><h2>'+(email?'Проверьте почту':'Вход в приложение')+'</h2><p class="muted">'+(email?'Проверьте почту '+esc(email)+'. Откройте ссылку для входа из письма в этом же браузере. Если в письме есть код, можно ввести его ниже.':'Введите электронную почту. Для новых пользователей создадим отдельный личный архив.')+'</p><form id="authForm">'+(email?'<label class="field">Если получен код<input name="token" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6,8}" required maxlength="8"></label>':'<label class="field">Электронная почта<input type="email" name="email" required autocomplete="email" placeholder="name@example.com"></label>')+'<button class="primary">'+(email?'Войти по коду':'Получить ссылку')+'</button></form>'+(email?'<button class="secondary" id="changeEmail" style="margin-top:12px">Изменить почту</button>':'')+message+'</section>';
- document.querySelector('#changeEmail')?.addEventListener('click',()=>authScreen());
- document.querySelector('#authForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),b=e.target.querySelector('button');b.disabled=true;try{if(email){await get(db.auth.verifyOtp({email,token:String(f.get('token')).trim(),type:'email'}));}else{const address=String(f.get('email')).trim();await get(db.auth.signInWithOtp({email:address,options:{shouldCreateUser:true,emailRedirectTo:'https://ahmariina.github.io/vnukov/'}}));authScreen(address);}}catch(e){err(e)}finally{b.disabled=false}};
+ if(email){
+  view.innerHTML='<div class="eyebrow">Личная география путешествий</div><section class="panel"><h2>Проверьте почту</h2><p>Ссылка для входа запрошена для <strong>'+esc(email)+'</strong>.</p><p class="muted">Откройте последнее письмо от Supabase и нажмите на ссылку в этом же браузере. Если письма нет, проверьте папку «Спам».</p><button class="primary" id="resendLink">Отправить повторно</button><button class="secondary" id="changeEmail" style="margin-top:12px">Изменить почту</button>'+message+'</section>';
+  document.querySelector('#changeEmail').onclick=()=>authScreen();
+  const b=document.querySelector('#resendLink');
+  const tick=()=>{if(!b.isConnected)return;const sec=Math.max(0,Math.ceil((lastLinkRequest+60000-Date.now())/1000));b.disabled=sec>0;b.textContent=sec?'Отправить повторно через '+sec+' с':'Отправить повторно';if(sec)setTimeout(tick,1000);};
+  b.onclick=()=>requestLink(email,b);tick();return;
+ }
+ view.innerHTML='<div class="eyebrow">Личная география путешествий</div><section class="panel"><h2>Вход в приложение</h2><p class="muted">Введите электронную почту. Мы отправим одноразовую ссылку для входа в ваш личный архив.</p><form id="authForm"><label class="field">Электронная почта<input type="email" name="email" required autocomplete="email" placeholder="name@example.com"></label><button class="primary">Получить ссылку</button></form>'+message+'</section>';
+ if(initialAuthMessage){document.querySelector('#message').textContent=initialAuthMessage;initialAuthMessage='';}
+ document.querySelector('#authForm').onsubmit=e=>{e.preventDefault();requestLink(String(new FormData(e.target).get('email')).trim(),e.target.querySelector('button'));};
+}
+async function requestLink(address,b){
+ if(b.disabled)return;b.disabled=true;
+ try{await get(db.auth.signInWithOtp({email:address,options:{shouldCreateUser:true,emailRedirectTo:'https://ahmariina.github.io/vnukov/'}}));lastLinkRequest=Date.now();if(!user)authScreen(address);}
+ catch(e){err(authError(e));}
+ finally{if(b.isConnected)b.disabled=false;}
 }
 async function load(uid){
  const [p,t,ps,links,photos,pr]=await Promise.all([
