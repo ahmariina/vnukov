@@ -21,9 +21,10 @@ export function showTravelMap(root,trips,onTrip,{filter=true}={}){
  const footer=el('div',null,'map-footer');section.append(footer);const status=el('p',null,'muted');footer.append(status);
  const detailBtn=el('button','Улицы и дороги','map-detail-toggle');detailBtn.type='button';detailBtn.setAttribute('aria-pressed','false');footer.append(detailBtn);
  if(!window.L){status.textContent='Не удалось загрузить карту. Проверьте подключение к интернету.';detailBtn.disabled=true;return}
- const L=window.L,map=L.map(canvas,{scrollWheelZoom:false,worldCopyJump:false,minZoom:0.5,maxZoom:18,zoomSnap:.25,zoomDelta:.75,maxBounds:[[-85,-180],[85,180]],maxBoundsViscosity:1,preferCanvas:false}).setView([45,30],2);activeMap=map;
+ const L=window.L,map=L.map(canvas,{scrollWheelZoom:false,worldCopyJump:false,minZoom:0,maxZoom:18,zoomSnap:.25,zoomDelta:.75,maxBounds:[[-85,-180],[85,180]],maxBoundsViscosity:1,preferCanvas:false}).setView([45,30],2);activeMap=map;
  const tile=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,noWrap:true,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'});
- const base=L.layerGroup().addTo(map),layer=L.layerGroup().addTo(map);let mode='all',detailed=false,failed=false,baseReady=false;
+ map.createPane('atlasBase');map.getPane('atlasBase').style.zIndex='350';map.getPane('atlasBase').style.pointerEvents='none';
+ const base=L.layerGroup().addTo(map),layer=L.layerGroup().addTo(map);let mode='all',detailed=false,failed=false;
  const credit='Natural Earth';map.attributionControl.addAttribution(credit);
  function updateBase(){
   if(v!==version)return;const show=detailed||map.getZoom()>=7||failed;
@@ -31,7 +32,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true}={}){
   else{if(map.hasLayer(tile))map.removeLayer(tile);if(!map.hasLayer(base))base.addTo(map);}
   detailBtn.setAttribute('aria-pressed',String(show));detailBtn.textContent=show?'Контурная карта':'Улицы и дороги';
  }
- geography().then(data=>{if(v!==version)return;L.geoJSON(data,{interactive:false,style:{color:'#ffffff',weight:.8,opacity:1,fillColor:'#adc7e6',fillOpacity:1}}).addTo(base);baseReady=true;updateBase();}).catch(()=>{if(v!==version)return;failed=true;updateBase();detailBtn.disabled=true;});
+ geography().then(data=>{if(v!==version)return;L.geoJSON(data,{pane:'atlasBase',interactive:false,style:{color:'#ffffff',weight:.8,opacity:1,fillColor:'#adc7e6',fillOpacity:1}}).addTo(base);updateBase();}).catch(()=>{if(v!==version)return;failed=true;updateBase();detailBtn.disabled=true;});
  tile.on('tileerror',()=>{if(v===version&&failed)status.textContent='Не удалось загрузить подложку. Ваши точки сохранены.'});
  detailBtn.onclick=()=>{if(failed)return;if(detailed||map.getZoom()>=7){detailed=false;if(map.getZoom()>=7)map.setZoom(5.5);}else{detailed=true;}updateBase();};
  map.on('zoomend',updateBase);
