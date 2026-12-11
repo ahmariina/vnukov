@@ -9,14 +9,14 @@ const unique=pts=>{const m=new Map();for(const p of pts){const key=Number(p.lati
 const NS='http://www.w3.org/2000/svg';
 const normCountry=s=>String(s||'').trim().toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const countryAliases={'United States of America':'US','Russian Federation':'RU','Russia':'RU','United Kingdom':'GB','Czech Republic':'CZ','South Korea':'KR','North Korea':'KP','Dem. Rep. Congo':'CD','Congo':'CG','Dominican Rep.':'DO','Bosnia and Herz.':'BA','Central African Rep.':'CF','Eq. Guinea':'GQ','S. Sudan':'SS','Ivory Coast':'CI','Myanmar':'MM','Burma':'MM','East Timor':'TL','Turkey':'TR','Vietnam':'VN','Laos':'LA','Syria':'SY','Iran':'IR','Venezuela':'VE','Bolivia':'BO','Tanzania':'TZ','Moldova':'MD','Brunei':'BN','Taiwan':'TW','Palestine':'PS','Kosovo':'XK','Macedonia':'MK','Swaziland':'SZ','Solomon Is.':'SB','Falkland Is.':'FK','United States':'US','США':'US','Великобритания':'GB','Англия':'GB','ОАЭ':'AE','Чехия':'CZ','Южная Корея':'KR','КНДР':'KP','РФ':'RU','Российская Федерация':'RU','Белоруссия':'BY','Молдавия':'MD','Киргизия':'KG','Вьетнам':'VN','Турция':'TR'};
-const regionCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW MX BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
+const regionCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
 function countryIndex(features,d3){
  const localized=new Map(),featureByName=new Map(),featureByCode=new Map(),info=new Map(),cache=new WeakMap();
  let en,ru;try{en=new Intl.DisplayNames(['en'],{type:'region'});ru=new Intl.DisplayNames(['ru'],{type:'region'})}catch{}
  for(const code of regionCodes)for(const name of [code,en?.of(code),ru?.of(code)])if(name)localized.set(normCountry(name),code);
  for(const [name,code] of Object.entries(countryAliases))localized.set(normCountry(name),code);
  for(const f of features){const name=f.properties?.name||'',code=String(f.id)==='643'?'RU':localized.get(normCountry(name));const label=code?ru?.of(code)||name:name;info.set(f,{name:label||name,code});for(const n of [name,label,f.id])if(n!=null)featureByName.set(normCountry(n),f);if(code&&!featureByCode.has(code))featureByCode.set(code,f);}
- function resolve(p){if(cache.has(p))return cache.get(p);let f=null;for(const value of [p.country_code,p.country]){const k=normCountry(value);if(!k)continue;f=featureByCode.get(localized.get(k))||featureByName.get(k);if(f)break;}if(!f&&valid(p))f=features.find(f=>d3.geoContains(f,[Number(p.longitude),Number(p.latitude)]))||null;cache.set(p,f);return f;}
+ function resolve(p){if(cache.has(p))return cache.get(p);let f=null;for(const value of [p.country_code,p.country]){const k=normCountry(value);if(!k)continue;f=featureByCode.get(localized.get(k))||featureByName.get(k);if(f)break;}if(!f&&valid(p))f=features.find(f=>d3.geoContains(f,[Number(p.longitude),Number(p.latitude)]))||null;f=f||null;cache.set(p,f);return f;}
  return {resolve,info,russia:features.find(f=>String(f.id)==='643')||featureByCode.get('RU')};
 }
 function travelDate(t){const date=d=>String(d).split('-').reverse().join('.');if(t.start_date)return date(t.start_date)+(t.end_date&&t.end_date!==t.start_date?' — '+date(t.end_date):'');if(t.trip_month){const names=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];return (names[Number(t.trip_month)-1]||'')+' '+t.year;}return String(t.year||'Дата не указана');}
@@ -50,13 +50,13 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  const footer=el('div',null,'atlas-footer');section.append(footer);const status=el('span','Загружаем карту…');status.setAttribute('role','status');const legend=el('span',null,'frequency-legend');legend.hidden=true;legend.append(el('span','Не посещено'),el('i'),el('span','Чаще'));footer.append(status,legend,el('span','Natural Earth','atlas-credit'));
  let mode=route?'all':'world',frequency=false,data=null,index=null,groups=[],countryVisits=new Map(),projection=null,box=[0,0,1000,560],initial=box.slice(),full=false,dialog=null,drag=null,suppress=false,previousOverflow='',frame=0,settleTimer=0,previewEnabled=false,previewNodes=new Map(),activePreviews=[],previewSelectionDirty=true;
  const selectedTrips=()=>trips.filter(t=>!year.value||String(t.year)===year.value);
- const inRussia=p=>index?.resolve(p)===index?.russia;
+ const inRussia=p=>Boolean(index?.russia&&index.resolve(p)===index.russia);
  function getGroups(){return unique(selectedTrips().flatMap(t=>(t.geo||[]).filter(p=>valid(p)&&(mode!=='ru'||inRussia(p))).map(p=>({...p,tripId:t.id,tripTitle:t.title,year:t.year}))))}
  function countCountries(){countryVisits=new Map();for(const t of selectedTrips())for(const p of t.geo||[]){const f=index.resolve(p);if(!f)continue;let visits=countryVisits.get(f);if(!visits)countryVisits.set(f,visits=new Map());let visit=visits.get(t.id);if(!visit)visits.set(t.id,visit={trip:t,places:new Set()});if(p.name)visit.places.add(p.name);}}
  function queueDraw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(v===version)drawMarkers(null,false)});clearTimeout(settleTimer);settleTimer=setTimeout(()=>{if(v===version)drawMarkers(null,true)},140);}
  function setBox(b,immediate=false){box=b;svg.setAttribute('viewBox',b.join(' '));if(immediate)drawMarkers();else queueDraw()}
  function zoom(f,x,y){const w=Math.max(initial[2]/18,Math.min(initial[2]*2,box[2]*f));const h=w*box[3]/box[2];setBox([box[0]+(box[2]-w)*x,box[1]+(box[3]-h)*y,w,h]);popup.hidden=true}
- let markerLayer,localLayer,localData=null,popupAnchor=null;
+ let markerLayer,localLayer,localData=null,popupAnchor=null,projectedGroups=[];const measure=document.createElement('canvas').getContext('2d'),textWidths=new Map();
  function screenPoint(xy){const r=svg.getBoundingClientRect(),cr=canvas.getBoundingClientRect(),k=Math.min(r.width/box[2],r.height/box[3]);return [r.left-cr.left+(r.width-box[2]*k)/2+(xy[0]-box[0])*k,r.top-cr.top+(r.height-box[3]*k)/2+(xy[1]-box[1])*k];}
  function positionPopup(){if(popup.hidden||!popupAnchor||!projection)return;const [x,y]=screenPoint(popupAnchor),cr=canvas.getBoundingClientRect();if(x<0||y<0||x>cr.width||y>cr.height){popup.hidden=true;return;}const w=popup.offsetWidth,h=popup.offsetHeight;const left=Math.max(8,Math.min(cr.width-w-8,x-w/2));const above=y-h-22>=8;const top=above?y-h-22:Math.max(8,Math.min(cr.height-h-8,y+22));popup.style.left=left+'px';popup.style.top=top+'px';popup.style.setProperty('--anchor-x',Math.max(12,Math.min(w-12,x-left))+'px');popup.dataset.side=above?'above':'below';}
  function photoStack(t){const stack=el('span',null,'photo-stack');const urls=[...new Set([t.cover,...(t.photos||[]).map(p=>p.url)].filter(Boolean))].slice(0,3);for(const [i,url] of urls.entries()){const img=el('img');img.src=url;img.decoding='async';img.alt=i?'':'Фото путешествия';img.style.setProperty('--stack-i',i);stack.append(img)}return stack;}
@@ -82,7 +82,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
   if(!markerLayer||!projection)return;markerLayer.replaceChildren();
   const r=exportSize||svg.getBoundingClientRect(),px=Math.max(.001,Math.min((r.width||1000)/box[2],(r.height||560)/box[3])),scale=1/px;
   const factor=exportSize?(route?1.12:1.65):1,fontSize=(route?30:12)*factor,markerRadius=(route?10:4.7)*factor,haloRadius=(route?17:9)*factor,markerStroke=(route?3:1.8)*factor,labelGap=(route?23:14)*factor;
-  const visible=groups.map(g=>({g,xy:projection([Number(g[0].longitude),Math.max(-89.5,Math.min(89.5,Number(g[0].latitude)))])})).filter(p=>p.xy&&p.xy.every(Number.isFinite));
+  const visible=projectedGroups;
   const inside=([x,y],pad=0)=>x>=box[0]+pad&&x<=box[0]+box[2]-pad&&y>=box[1]+pad&&y<=box[1]+box[3]-pad;
   if(route){
    const ordered=(trips[0]?.geo||[]).slice().sort((a,b)=>(a.position||0)-(b.position||0));
@@ -98,16 +98,16 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
   }
   const occupied=visible.filter(p=>inside(p.xy)).map(({xy:[x,y]})=>[x-(haloRadius+2)*scale,y-(haloRadius+2)*scale,x+(haloRadius+2)*scale,y+(haloRadius+2)*scale]);
   const intersects=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
-  const ctx=document.createElement('canvas').getContext('2d');if(ctx)ctx.font='600 '+fontSize+'px Arial, sans-serif';
+  const ctx=measure;if(ctx)ctx.font='600 '+fontSize+'px Arial, sans-serif';
   const labels=svgEl('g',{'pointer-events':'none'});const maxVisits=Math.max(1,...groups.map(g=>new Set(g.map(p=>p.tripId)).size));
   for(const {g,xy:[x,y]} of visible){
-   const p=g[0],mark=svgEl('g',{transform:'translate('+x+' '+y+') scale('+scale+')',tabindex:'0',role:'button','aria-label':p.name});
-   const n=new Set(g.map(p=>p.tripId)).size,strength=maxVisits===1?1:n/maxVisits;const alpha=frequency ? .30+.70*strength:1;
+   if(!inside([x,y],-25*scale))continue;const p=g[0],mark=svgEl('g',{transform:'translate('+x+' '+y+') scale('+scale+')',tabindex:'0',role:'button','aria-label':p.name});
+   const n=new Set(g.map(p=>p.tripId)).size,strength=maxVisits===1?1:(n-1)/(maxVisits-1);const alpha=frequency ? .30+.70*strength:1;
     mark.append(svgEl('circle',{r:frequency?haloRadius*(.65+.65*strength):haloRadius,fill:'#f45b39',opacity:frequency ? .08+.17*strength:.15}),svgEl('circle',{r:frequency?markerRadius*(.65+.55*strength):markerRadius,fill:'#f45b39','fill-opacity':alpha,stroke:'#fff','stroke-width':markerStroke}));
    mark.addEventListener('click',e=>{e.stopPropagation();if(suppress)return;if(!full)openFull();showPopup(g)});
    mark.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!full)openFull();showPopup(g)}});markerLayer.append(mark);
    if(!inside([x,y],8*scale))continue;
-   const w=((ctx?ctx.measureText(p.name).width:p.name.length*fontSize*.6)+12)*scale,h=(fontSize+6)*scale;
+   const widthKey=fontSize+'|'+p.name;if(!textWidths.has(widthKey))textWidths.set(widthKey,ctx?ctx.measureText(p.name).width:p.name.length*fontSize*.6);const w=(textWidths.get(widthKey)+12)*scale,h=(fontSize+6)*scale;
    const candidates=[[x-w/2,y-labelGap*scale-h],[x+labelGap*scale,y-h/2],[x-w-labelGap*scale,y-h/2],[x-w/2,y+labelGap*scale]];
    for(const [lx,ly] of candidates){const b=[lx,ly,lx+w,ly+h];if(!inside([b[0],b[1]],3*scale)||!inside([b[2],b[3]],3*scale)||occupied.some(q=>intersects(b,q)))continue;
     occupied.push(b);labels.append(svgEl('text',{x:lx+w/2,y:ly+(fontSize+1)*scale,'text-anchor':'middle',fill:'#19344f',stroke:'#f7faff','stroke-width':(route?4:2.8)*scale,'stroke-linejoin':'round','paint-order':'stroke','font-size':fontSize*scale,'font-weight':600,'font-family':'Arial, sans-serif'},p.name));break;
@@ -127,12 +127,12 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  const {d3,features}=data;const coords=groups.map(g=>[Number(g[0].longitude),Math.max(-89.5,Math.min(89.5,Number(g[0].latitude)))]);
  let rotation=0;if(mode==='ru')rotation=-100;else if(mode==='all'&&coords.length){const rad=Math.PI/180;rotation=-Math.atan2(coords.reduce((a,p)=>a+Math.sin(p[0]*rad),0),coords.reduce((a,p)=>a+Math.cos(p[0]*rad),0))/rad}
  projection=d3.geoNaturalEarth1().rotate([rotation,0]).fitExtent([[10,10],[990,550]],{type:'Sphere'});
- const path=d3.geoPath(projection);svg.replaceChildren();
+ projectedGroups=groups.map(g=>({g,xy:projection([Number(g[0].longitude),Math.max(-89.5,Math.min(89.5,Number(g[0].latitude)))])})).filter(p=>p.xy&&p.xy.every(Number.isFinite));const path=d3.geoPath(projection);svg.replaceChildren();
  const lands=svgEl('g',{fill:route&&mode==='all'?'#f0f3ed':'#adc9eb',stroke:route&&mode==='all'?'#c6d6df':'#fff','stroke-width':'.65','stroke-linejoin':'round'});
  const shown=mode==='ru'?features.filter(f=>f===index.russia):features;
   const maxCountry=Math.max(1,...shown.map(f=>countryVisits.get(f)?.size||0));
   for(const f of shown){const d=path(f);if(!d)continue;const n=countryVisits.get(f)?.size||0;const attrs={d,'vector-effect':'non-scaling-stroke'};
-   if(frequency)Object.assign(attrs,{fill:n?'#215cce':'transparent','fill-opacity':n ? .12+.88*n/maxCountry:1,stroke:'#8ba1bd','stroke-width':'.75'});
+   if(frequency)Object.assign(attrs,{fill:n?'#215cce':'transparent','fill-opacity':n ? (maxCountry===1?1:.18+.82*(n-1)/(maxCountry-1)):1,stroke:'#8ba1bd','stroke-width':'.75'});
    const land=svgEl('path',attrs);if(!route){land.setAttribute('class','country-path');land.setAttribute('role','button');land.setAttribute('aria-label',(index.info.get(f)?.name||f.properties?.name||'Страна')+' · '+visitLabel(n));if(n)land.setAttribute('tabindex','0');land.addEventListener('click',e=>{e.stopPropagation();if(!suppress)showCountry(f,countryAnchor(f,e))});land.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showCountry(f,countryAnchor(f))}});}lands.append(land);
   }svg.append(lands);
  localLayer=svgEl('g',{'pointer-events':'none'});svg.append(localLayer);paintLocal();markerLayer=svgEl('g');svg.append(markerLayer);
