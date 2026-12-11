@@ -180,3 +180,21 @@ button.primary,button.primary:disabled,nav .add{color:#fff}
 .preview-pages{display:flex;align-items:center;gap:9px;margin-right:auto;font-size:13px;color:#627187}.preview-pages[hidden]{display:none}.preview-pages button{padding:5px 9px;border:1px solid #dce5ef;border-radius:7px;background:white;color:#43556d}.preview-pages button:disabled{opacity:.4}
 .clean-preview button:focus-visible,.clean-preview select:focus-visible{outline:2px solid #8da7e4;outline-offset:2px}
 @media(max-width:480px){.clean-preview{padding:12px;gap:10px;border-radius:15px}.preview-head{gap:7px}.preview-head h2{font-size:17px}.preview-period select{font-size:12px}.preview-save{padding:9px 13px}.preview-stage canvas{max-height:calc(100dvh - 144px)}}
+
+/* Authentication: exact launch-screen gradient, with a quiet white form. */
+.auth-gradient{display:none;position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+body[data-screen=auth]{min-height:100vh;min-height:100dvh;background:#ff985e}
+body[data-screen=auth] .auth-gradient{display:block}
+body[data-screen=auth] main{position:relative;z-index:1;max-width:450px;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:calc(32px + env(safe-area-inset-top,0px)) 20px calc(32px + env(safe-area-inset-bottom,0px))}
+body[data-screen=auth] header{margin:0 0 25px;justify-content:center}
+body[data-screen=auth] .brand .brand-mark{width:58px;height:58px;border:1px solid #ffffff50;border-radius:16px}
+body[data-screen=auth] .brand h1{height:auto;font-size:28px;color:#17232e}
+body[data-screen=auth] #view>.eyebrow{color:#17232e;letter-spacing:.11em;font-size:10px;text-align:center;margin:0 0 12px}
+body[data-screen=auth] #view>.panel{background:#fff;border:0;border-radius:22px;padding:26px;margin:0;box-shadow:0 12px 40px #51445a12}
+body[data-screen=auth] h2{font-size:29px;letter-spacing:-.045em;line-height:1.12}
+body[data-screen=auth] .panel p{font-size:14px;overflow-wrap:anywhere}
+body[data-screen=auth] .panel p.muted{color:#5d7087}
+body[data-screen=auth] #message:empty{display:none}
+body[data-screen=auth] .primary{background:#174ee8;color:#fff}
+body[data-screen=auth] .panel .secondary{width:100%}
+@media(max-width:480px){body[data-screen=auth] main{padding-left:22px;padding-right:22px}body[data-screen=auth] #view>.panel{padding:23px}body[data-screen=auth] h2{font-size:27px}}
