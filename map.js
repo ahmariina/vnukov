@@ -1,4 +1,4 @@
-import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=20';
+import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=21';
 // Vector geography: Natural Earth via world-atlas and bundled public hydrology; trip coordinates stay local.
 let version=0, cleanup=null, geographyPromise, hydroPromise;
 function hydro(){if(!hydroPromise){const files=[...Array.from({length:4},(_,i)=>'hydro-0-'+i),...Array.from({length:6},(_,i)=>'hydro-1-'+i)];hydroPromise=Promise.all(files.map(n=>fetch('./geo/'+n+'.json').then(r=>{if(!r.ok)throw Error('hydro data');return r.json()}))).then(parts=>parts.flatMap(p=>p.features)).catch(e=>{hydroPromise=null;throw e});}return hydroPromise;}

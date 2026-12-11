@@ -1,6 +1,6 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm';
-import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=20';
-import {makeTimelinePosters,openPosterPreview} from './export.js?v=20';
+import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=21';
+import {makeTimelinePosters,openPosterPreview} from './export.js?v=21';
 let chosenPlaces=[];
 const db=createClient('https://uuvqpsywvubdaapgfqwj.supabase.co','sb_publishable_w9ndhsUnkr9_Lh2pog5reA_Sw6S2YES');
 const view=document.querySelector('#view'), nav=document.querySelector('nav'), avatar=document.querySelector('.avatar');
@@ -87,7 +87,7 @@ function extraTravelStats(){const visits=new Map(),months=Array(12).fill(0),coun
 
 function openTimelineExport(){
  if(!trips.length)return;const snapshot=trips.slice();const periods=[['','Все годы'],...[...new Set(snapshot.map(t=>t.year))].sort((a,b)=>b-a).map(y=>[String(y),String(y)])];const logo=fetch('./icon.svg?v=16').then(r=>r.ok?r.text():null).catch(()=>null);
- openPosterPreview({title:'Моя история',description:'Хронология с датами, местами и фотографиями.',periods,generate:async period=>makeTimelinePosters({trips:snapshot.filter(t=>!period||String(t.year)===period),icon:await logo})});
+ openPosterPreview({title:'Таймлайн',periods,generate:async period=>makeTimelinePosters({trips:snapshot.filter(t=>!period||String(t.year)===period),icon:await logo})});
 }
 
 function statsMarkup(){
