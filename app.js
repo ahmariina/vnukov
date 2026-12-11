@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm';
-import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=14';
+import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=15';
 let chosenPlaces=[];
 const db=createClient('https://uuvqpsywvubdaapgfqwj.supabase.co','sb_publishable_w9ndhsUnkr9_Lh2pog5reA_Sw6S2YES');
 const view=document.querySelector('#view'), nav=document.querySelector('nav'), avatar=document.querySelector('.avatar');
@@ -155,11 +155,43 @@ async function saveTrip(e){
  }catch(e){let cleanupFailed=false;if(!complete&&user?.id===uid){if(tripId){const r=await db.from('trips').delete().eq('user_id',uid).eq('id',tripId);cleanupFailed=!!r.error;}if(uploaded.length){const r=await db.storage.from('travel-media').remove(uploaded);cleanupFailed=cleanupFailed||!!r.error;}try{people=await get(db.from('companions').select('id,name,avatar_path').eq('user_id',uid).order('name'));pending=pending.filter(p=>!people.some(x=>x.id===p.id));drawPeople()}catch{}}if(user?.id===uid)err(complete?'Поездка сохранена, но не удалось обновить архив. Откройте приложение заново.':(cleanupFailed?'Не удалось полностью отменить сохранение. Проверьте архив. ':'Не удалось сохранить: ')+(e.message||e));}
  finally{if(user?.id===uid){busy=false;button.disabled=complete;}}
 }
+function openTripEditor(id){
+ const t=trips.find(x=>x.id===id);if(!t||busy)return;
+ render('add');const form=document.querySelector('#tripForm');if(!form)return;document.body.dataset.screen='edit';current='edit';
+ view.querySelector('h2').innerHTML='Редактирование<span class="accent">.</span>';
+ const kicker=view.querySelector('.eyebrow');if(kicker)kicker.textContent='Путешествие / изменения';
+ const back=document.createElement('button');back.type='button';back.className='text-button detail-back';back.textContent='← К путешествию';back.onclick=()=>{if(!busy)detail(t.id)};view.prepend(back);
+ form.elements.title.value=t.title;form.elements.memories.value=t.memories||'';form.elements.tags.value=(t.tags||[]).join(', ');
+ form.elements.year.value=t.year;form.elements.month.value=t.trip_month||'';const date=d=>d?d.split('-').reverse().join('.'):'';
+ form.elements.start.value=date(t.start_date);form.elements.end.value=date(t.end_date);const mode=t.start_date?'exact':t.trip_month?'month':'year';form.querySelector('[name=dateMode][value='+mode+']').checked=true;form.querySelector('[name=dateMode][value='+mode+']').dispatchEvent(new Event('change'));
+ const picker=form.querySelector('#placePicker');picker.replaceChildren();chosenPlaces=attachPlacePicker(picker,t.geo||[]);
+ selected=new Set(people.filter(p=>t.people.includes(p.name)).map(p=>p.id));form.elements.solo.checked=Boolean(t.solo);drawPeople();
+ const keep=new Set(t.photos.map(p=>p.id));const photoField=form.elements.photos.closest('label');photoField.firstChild.textContent='Добавить фотографии (до 10 всего)';const oldPhotos=document.createElement('div');oldPhotos.className='edit-photo-grid';photoField.before(oldPhotos);
+ for(const p of t.photos){const tile=document.createElement('div');tile.className='edit-photo';if(p.url){const img=document.createElement('img');img.src=p.url;img.alt='Фото путешествия';tile.append(img)}else tile.textContent='Фото';const btn=document.createElement('button');btn.type='button';btn.className='edit-photo-remove';btn.textContent='×';btn.setAttribute('aria-label','Убрать фотографию');btn.onclick=()=>{if(busy)return;if(keep.has(p.id)){keep.delete(p.id);tile.classList.add('removed');btn.textContent='↶';btn.setAttribute('aria-label','Вернуть фотографию')}else{keep.add(p.id);tile.classList.remove('removed');btn.textContent='×';btn.setAttribute('aria-label','Убрать фотографию')}};tile.append(btn);oldPhotos.append(tile)}
+ const submit=form.querySelector('button.primary');submit.textContent='Сохранить изменения';form.onsubmit=e=>saveTripEdits(e,t,keep);
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary edit-cancel';cancel.textContent='Отмена';cancel.onclick=()=>{if(!busy)detail(t.id)};submit.after(cancel);
+ window.scrollTo(0,0);
+}
+async function saveTripEdits(e,t,keep){
+ e.preventDefault();if(busy||!user)return;const uid=user.id,form=e.target,button=form.querySelector('button.primary'),f=new FormData(form),title=String(f.get('title')||'').trim(),files=f.getAll('photos').filter(x=>x.size),places=chosenPlaces.map(p=>({name:p.name,region:p.region??null,country:p.country??null,latitude:p.latitude??null,longitude:p.longitude??null}));let dates;
+ try{dates=readTripDates(f)}catch(e){err(e);return}if(!title||!places.length){err('Укажите название и посещённые места.');return}
+ if(files.length+keep.size>10||files.some(x=>x.size>15728640||!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(x.type))){err('До 10 фотографий в поддерживаемом формате, каждая до 15 МБ.');return}
+ busy=true;button.disabled=true;const uploaded=[];let saved=false,attempted=false;
+ try{
+ for(const file of files){const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif'})[file.type];const path=uid+'/'+t.id+'/'+crypto.randomUUID()+'.'+ext;await get(db.storage.from('travel-media').upload(path,file,{contentType:file.type,upsert:false}));uploaded.push(path)}
+ const companions=[...people,...pending].filter(p=>selected.has(p.id)).map(p=>({id:p.id,name:p.name}));
+ const payload={title,trip_year:dates.year,trip_month:dates.month,start_date:dates.start,end_date:dates.end,memories:String(f.get('memories')||''),tags:String(f.get('tags')||'').split(',').map(s=>s.trim()).filter(Boolean),solo:f.get('solo')==='on'};
+ attempted=true;await get(db.rpc('edit_travel_trip',{p_trip_id:t.id,p_data:payload,p_places:places,p_companions:companions,p_new_photos:uploaded,p_keep_photos:[...keep]}));saved=true;
+ const removed=t.photos.filter(p=>!keep.has(p.id)).map(p=>p.object_path);if(removed.length){try{await db.storage.from('travel-media').remove(removed)}catch{}}
+ await load(uid);if(user?.id!==uid)return;busy=false;detail(t.id);
+ }catch(e){if(!saved&&uploaded.length&&user?.id===uid){try{if(!attempted){await db.storage.from('travel-media').remove(uploaded)}else{const linked=await get(db.from('photos').select('object_path').eq('user_id',uid).eq('trip_id',t.id).in('object_path',uploaded));const unused=uploaded.filter(p=>!linked.some(x=>x.object_path===p));if(unused.length)await db.storage.from('travel-media').remove(unused)}}catch{}}if(user?.id===uid)err(saved?'Изменения сохранены. Не удалось обновить страницу.':('Не удалось сохранить: '+(e.message||e)))}
+ finally{if(user?.id===uid){busy=false;button.disabled=saved;}}
+}
 function detail(id){
  const t=trips.find(x=>x.id===id);if(!t)return;disposeMap();document.body.dataset.screen='detail';current='detail';
- const dates=[t.start_date,t.end_date].filter(Boolean).map(d=>d.split('-').reverse().join('.')).join(' — ')||String(t.year);
- view.innerHTML='<button class="text-button detail-back" data-view="archive">← Все путешествия</button><div class="detail-title"><div><span class="stats-kicker">'+esc(dates)+'</span><h2>'+esc(t.title)+'<span class="accent">.</span></h2></div></div><div id="tripMap"></div><div class="detail-route-note">Пунктир — условная связь мест в порядке добавления, не фактический путь.</div><section class="detail-content"><div class="detail-meta"><h3>Места</h3><p>'+t.places.map(esc).join(' → ')+'</p>'+(t.people.length||t.solo?'<h3>Спутники</h3><div class="chips">'+(t.solo?'<span class="chip">Один</span>':'')+t.people.map(x=>'<span class="chip person-chip"><span class="initial">'+esc(x.slice(0,1).toUpperCase())+'</span>'+esc(x)+'</span>').join('')+'</div>':'')+(t.memories?'<h3>Воспоминания</h3><p class="detail-memory">'+esc(t.memories)+'</p>':'')+(t.tags.length?'<div class="chips">'+t.tags.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div>':'')+'</div>'+(t.photos.some(p=>p.url)?'<div><h3>Фотографии</h3><div class="gallery">'+t.photos.filter(p=>p.url).map(p=>'<a href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><img src="'+esc(p.url)+'" alt="Фото путешествия" loading="lazy"></a>').join('')+'</div></div>':'')+'</section>';
- showTravelMap(document.querySelector('#tripMap'),[t],()=>{}, {filter:false,route:true});
+ const dates=[t.start_date,t.end_date].filter(Boolean).map(d=>d.split('-').reverse().join('.')).join(' — ')||(t.trip_month?new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(new Date(t.year,t.trip_month-1,1)):String(t.year));
+ view.innerHTML='<button class="text-button detail-back" data-view="archive">← Все путешествия</button><div class="detail-title"><div><span class="stats-kicker">'+esc(dates)+'</span><h2>'+esc(t.title)+'<span class="accent">.</span></h2></div><button type="button" class="secondary trip-edit-button" id="editTrip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14 5 5 5M4 20l5-1 12-12-5-5L4 14z"/></svg>Редактировать</button></div><div id="tripMap"></div><div class="detail-route-note">Пунктир — условная связь мест в порядке добавления, не фактический путь.</div><section class="detail-content"><div class="detail-meta"><h3>Места</h3><p>'+t.places.map(esc).join(' → ')+'</p>'+(t.people.length||t.solo?'<h3>Спутники</h3><div class="chips">'+(t.solo?'<span class="chip">Один</span>':'')+t.people.map(x=>'<span class="chip person-chip"><span class="initial">'+esc(x.slice(0,1).toUpperCase())+'</span>'+esc(x)+'</span>').join('')+'</div>':'')+(t.memories?'<h3>Воспоминания</h3><p class="detail-memory">'+esc(t.memories)+'</p>':'')+(t.tags.length?'<div class="chips">'+t.tags.map(x=>'<span class="chip">'+esc(x)+'</span>').join('')+'</div>':'')+'</div>'+(t.photos.some(p=>p.url)?'<div><h3>Фотографии</h3><div class="gallery">'+t.photos.filter(p=>p.url).map(p=>'<a href="'+esc(p.url)+'" target="_blank" rel="noopener noreferrer"><img src="'+esc(p.url)+'" alt="Фото путешествия" loading="lazy"></a>').join('')+'</div></div>':'')+'</section>';
+ document.querySelector('#editTrip').onclick=()=>openTripEditor(t.id);showTravelMap(document.querySelector('#tripMap'),[t],()=>{}, {filter:false,route:true});
 }
 document.addEventListener('click',e=>{if(!user||busy)return;const b=e.target.closest('[data-view]'),t=e.target.closest('[data-trip]');if(b){render(b.dataset.view);window.scrollTo(0,0)}else if(t){detail(t.dataset.trip);window.scrollTo(0,0)}});
 nav.hidden=true;avatar.hidden=true;view.innerHTML='<p class="muted">Подключение…</p>';
