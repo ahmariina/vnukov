@@ -198,3 +198,9 @@ body[data-screen=auth] #message:empty{display:none}
 body[data-screen=auth] .primary{background:#174ee8;color:#fff}
 body[data-screen=auth] .panel .secondary{width:100%}
 @media(max-width:480px){body[data-screen=auth] main{padding-left:22px;padding-right:22px}body[data-screen=auth] #view>.panel{padding:23px}body[data-screen=auth] h2{font-size:27px}}
+
+/* White brand lockup on the colorful authentication background. */
+.auth-brand-mark{display:none}
+body[data-screen=auth] .brand .brand-mark{display:none}
+body[data-screen=auth] .brand .auth-brand-mark{display:block;width:58px;height:58px;flex-shrink:0;border-radius:16px}
+body[data-screen=auth] .brand h1{color:#fff;text-shadow:0 1px 5px #66364a48}
