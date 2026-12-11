@@ -23,3 +23,6 @@
 
 ## Город проживания
 Миграция `profile_home_city` добавляет `home_city`, `home_lat`, `home_lon` к приватному профилю; на эти поля распространяется существующая RLS. Расстояния считаются по прямой по формуле гаверсинуса.
+
+## Локальная гидрография
+В `geo/hydro-*.json` включены упрощённые глобальные контуры озёр и рек Natural Earth 1:10m, источник: https://github.com/nvkelso/natural-earth-vector/tree/master/geojson (ne_10m_lakes и ne_10m_rivers_lake_centerlines, public domain). Подложка загружается с нашего GitHub Pages; координаты поездки не отправляются внешнему API. Мелкие водоёмы и улицы не гарантированы. Прежние обращения к Overpass удалены.
