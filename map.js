@@ -114,7 +114,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
   const occupied=visible.filter(p=>inside(p.xy)).map(({xy:[x,y]})=>[x-(haloRadius+2)*scale,y-(haloRadius+2)*scale,x+(haloRadius+2)*scale,y+(haloRadius+2)*scale]);
   const intersects=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
   const ctx=measure;if(ctx)ctx.font='600 '+fontSize+'px Arial, sans-serif';
-  const labels=svgEl('g',{'pointer-events':'none'});const maxVisits=Math.max(1,...groups.map(g=>new Set(g.map(p=>p.tripId)).size));
+  const labels=svgEl('g',{class:'map-city-labels','pointer-events':'none','aria-hidden':'true',focusable:'false'});const maxVisits=Math.max(1,...groups.map(g=>new Set(g.map(p=>p.tripId)).size));
   for(const {g,xy:[x,y]} of visible){
    if(!inside([x,y],-25*scale))continue;const p=g[0],mark=svgEl('g',{transform:'translate('+x+' '+y+') scale('+scale+')',tabindex:'0',role:'button','aria-label':p.name});
    const n=new Set(g.map(p=>p.tripId)).size,strength=maxVisits===1?1:(n-1)/(maxVisits-1);const alpha=frequency ? .30+.70*strength:1;
@@ -125,7 +125,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
    const widthKey=fontSize+'|'+p.name;if(!textWidths.has(widthKey))textWidths.set(widthKey,ctx?ctx.measureText(p.name).width:p.name.length*fontSize*.6);const w=(textWidths.get(widthKey)+12)*scale,h=(fontSize+6)*scale;
    const candidates=[[x-w/2,y-labelGap*scale-h],[x+labelGap*scale,y-h/2],[x-w-labelGap*scale,y-h/2],[x-w/2,y+labelGap*scale]];
    for(const [lx,ly] of candidates){const b=[lx,ly,lx+w,ly+h];if(!inside([b[0],b[1]],3*scale)||!inside([b[2],b[3]],3*scale)||occupied.some(q=>intersects(b,q)))continue;
-    occupied.push(b);labels.append(svgEl('text',{x:lx+w/2,y:ly+(fontSize+1)*scale,'text-anchor':'middle',fill:'#19344f',stroke:'#f7faff','stroke-width':(route?4:2.8)*scale,'stroke-linejoin':'round','paint-order':'stroke','font-size':fontSize*scale,'font-weight':600,'font-family':'Arial, sans-serif'},p.name));break;
+    occupied.push(b);labels.append(svgEl('text',{x:lx+w/2,y:ly+(fontSize+1)*scale,'text-anchor':'middle','pointer-events':'none',focusable:'false',style:'-webkit-user-select:none;user-select:none;pointer-events:none',fill:'#19344f',stroke:'#f7faff','stroke-width':(route?4:2.8)*scale,'stroke-linejoin':'round','paint-order':'stroke','font-size':fontSize*scale,'font-weight':600,'font-family':'Arial, sans-serif'},p.name));break;
    }
   }
   markerLayer.append(labels);if(!exportSize){renderPreviews(visible,scale,occupied,settled);positionPopup();}
@@ -164,6 +164,8 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  openBtn.onclick=()=>full?closeFull():openFull();
  svg.addEventListener('click',()=>{if(suppress)return;if(!full)openFull();else popup.hidden=true});
  svg.addEventListener('wheel',e=>{if(!full)return;e.preventDefault();const r=svg.getBoundingClientRect(),k=Math.min(r.width/box[2],r.height/box[3]),w=box[2]*k,h=box[3]*k;zoom(Math.exp(Math.max(-150,Math.min(150,e.deltaY))*.0025),Math.max(0,Math.min(1,(e.clientX-r.left-(r.width-w)/2)/w)),Math.max(0,Math.min(1,(e.clientY-r.top-(r.height-h)/2)/h)))},{passive:false});
+ svg.addEventListener('selectstart',e=>e.preventDefault());
+ svg.addEventListener('dragstart',e=>e.preventDefault());
  svg.addEventListener('pointerdown',e=>{if(!full||e.target.closest('g[role=button]'))return;drag={x:e.clientX,y:e.clientY,b:box.slice()};suppress=false;});
  svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!suppress&&Math.abs(dx)+Math.abs(dy)<=4)return;if(!suppress){suppress=true;svg.setPointerCapture(e.pointerId);}const r=svg.getBoundingClientRect(),k=Math.max(drag.b[2]/r.width,drag.b[3]/r.height);setBox([drag.b[0]-dx*k,drag.b[1]-dy*k,drag.b[2],drag.b[3]]);popup.hidden=true});
  for(const type of ['pointerup','pointercancel','lostpointercapture','pointerleave'])svg.addEventListener(type,()=>{drag=null;setTimeout(()=>suppress=false,0)});

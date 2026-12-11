@@ -1,5 +1,5 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm';
-import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=31';
+import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=32';
 import {makeTimelinePosters,openPosterPreview} from './export.js?v=28';
 let chosenPlaces=[];
 const db=createClient('https://uuvqpsywvubdaapgfqwj.supabase.co','sb_publishable_w9ndhsUnkr9_Lh2pog5reA_Sw6S2YES');
