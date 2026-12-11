@@ -1,6 +1,6 @@
 // Client-side PNG exports. Private photos never leave the browser except for retrieval from their existing signed URLs.
 const NS='http://www.w3.org/2000/svg';
-const INK='#142238',BLUE='#215cce',MUTED='#5c718c',PAPER='#fff',MAP='#f1f6fc';
+const INK='#142238',BLUE='#174ee8',MUTED='#5c718c',PAPER='#fff',MAP='#f1f6fc';
 export const pluralPlaces=n=>n+' '+(n%100>=11&&n%100<=14?'мест':n%10===1?'место':n%10>=2&&n%10<=4?'места':'мест');
 function round(ctx,x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function fill(ctx,x,y,w,h,r,color){round(ctx,x,y,w,h,r);ctx.fillStyle=color;ctx.fill()}
