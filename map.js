@@ -1,5 +1,5 @@
 import {exportMapPoster,exportTripPoster} from './export.js?v=11';
-// Vector geography: Natural Earth via world-atlas; no personal data sent to map provider.
+// Vector geography: Natural Earth via world-atlas and bundled public hydrology; trip coordinates stay local.
 let version=0, cleanup=null, geographyPromise, hydroPromise;
 function hydro(){if(!hydroPromise){const files=[...Array.from({length:4},(_,i)=>'hydro-0-'+i),...Array.from({length:6},(_,i)=>'hydro-1-'+i)];hydroPromise=Promise.all(files.map(n=>fetch('./geo/'+n+'.json').then(r=>{if(!r.ok)throw Error('hydro data');return r.json()}))).then(parts=>parts.flatMap(p=>p.features)).catch(e=>{hydroPromise=null;throw e});}return hydroPromise;}
 export function disposeMap(){version++;if(cleanup){cleanup();cleanup=null}}
@@ -78,7 +78,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
   }
   markerLayer.append(labels);if(!exportSize){renderPreviews(visible,scale,occupied);positionPopup();}
  }
- function paintLocal(){if(!localLayer||!projection)return;localLayer.replaceChildren();if(!localData||mode!=='all'||!route)return;const path=data.d3.geoPath(projection);for(const f of localData){const d=path(f);if(!d)continue;const polygon=f.geometry.type==='Polygon'||f.geometry.type==='MultiPolygon';localLayer.append(svgEl('path',{d,fill:polygon?'#bad7ed':'none',stroke:'#9ebed6','stroke-width':polygon?.85:1.15,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round','stroke-linecap':'round'}))}}
+ function paintLocal(){if(!localLayer||!projection)return;localLayer.replaceChildren();if(!localData||mode!=='all'||!route)return;const path=data.d3.geoPath(projection);for(const f of localData){const d=path(f);if(!d)continue;const polygon=f.geometry.type==='Polygon'||f.geometry.type==='MultiPolygon';localLayer.append(svgEl('path',{d,fill:polygon?'#bad7ed':'none',stroke:'#9ebed6','stroke-width':polygon ? .85 : 1.15,'vector-effect':'non-scaling-stroke','stroke-linejoin':'round','stroke-linecap':'round'}))}}
  let localPromise=null;
  function loadLocal(){if(localPromise)return localPromise;const pts=(trips[0]?.geo||[]).filter(valid);if(!pts.length)return Promise.resolve();const lats=pts.map(p=>Number(p.latitude)),lons=pts.map(p=>Number(p.longitude)),south=Math.min(...lats)-4,north=Math.max(...lats)+4,west=Math.min(...lons)-7,east=Math.max(...lons)+7;
  function orient(ring,outer){let area=0;for(let i=1;i<ring.length;i++)area+=ring[i-1][0]*ring[i][1]-ring[i][0]*ring[i-1][1];return (outer?area>0:area<0)?ring.slice().reverse():ring;}
@@ -98,8 +98,8 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  if(mode!=='world'&&points.length){const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;const w=Math.min(1000,Math.max(route?(points.length>1?7:22):145,(Math.max(...xs)-Math.min(...xs))*(route?2:1.55),(Math.max(...ys)-Math.min(...ys))*(route?2.3:1.8)*1000/560));initial=[cx-w/2,cy-w*560/2000,w,w*560/1000]}else initial=[0,0,1000,560];
  setBox(initial.slice());status.textContent='';if(route&&mode==='all')loadLocal();
  }
- function openFull(){if(full||v!==version)return;full=true;dialog=el('dialog',null,'atlas-dialog');dialog.setAttribute('aria-label','Полноэкранная карта');document.body.append(dialog);dialog.append(section);previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';openBtn.textContent='×';openBtn.title='Закрыть карту';openBtn.setAttribute('aria-label','Закрыть полноэкранную карту');tools.hidden=false;dialog.addEventListener('cancel',e=>{e.preventDefault();closeFull()});dialog.showModal();requestAnimationFrame(drawMarkers);}
- function closeFull(){if(!full)return;full=false;popup.hidden=true;tools.hidden=true;root.append(section);dialog.close();dialog.remove();dialog=null;document.body.style.overflow=previousOverflow;openBtn.textContent='⛶';openBtn.title='На весь экран';openBtn.setAttribute('aria-label','Открыть карту на весь экран');requestAnimationFrame(drawMarkers)}
+ function openFull(){if(full||v!==version)return;full=true;dialog=el('dialog',null,'atlas-dialog');dialog.setAttribute('aria-label','Полноэкранная карта');document.body.append(dialog);dialog.append(section);previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';openBtn.textContent='×';openBtn.title='Закрыть карту';openBtn.setAttribute('aria-label','Закрыть полноэкранную карту');tools.hidden=false;dialog.addEventListener('cancel',e=>{e.preventDefault();closeFull()});dialog.showModal();requestAnimationFrame(()=>drawMarkers());}
+ function closeFull(){if(!full)return;full=false;popup.hidden=true;tools.hidden=true;root.append(section);dialog.close();dialog.remove();dialog=null;document.body.style.overflow=previousOverflow;openBtn.textContent='⛶';openBtn.title='На весь экран';openBtn.setAttribute('aria-label','Открыть карту на весь экран');requestAnimationFrame(()=>drawMarkers())}
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>drawMarkers()):null;observer?.observe(svg);cleanup=()=>{observer?.disconnect();closeFull();section.remove()};
  openBtn.onclick=()=>full?closeFull():openFull();
  svg.addEventListener('click',()=>{if(suppress)return;if(!full)openFull();else popup.hidden=true});
