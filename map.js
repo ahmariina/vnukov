@@ -186,7 +186,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
 }
 export function attachPlacePicker(root,initial=[]){
  const selected=initial.map(p=>({name:p.name,region:p.region??null,country:p.country??null,latitude:p.latitude??null,longitude:p.longitude??null}));let request=0;
- const name=el('input');name.placeholder='Название города или места';name.maxLength=180;name.setAttribute('aria-label','Название места');
+ const name=el('input');name.setAttribute('enterkeyhint','search');name.placeholder='Название города или места';name.maxLength=180;name.setAttribute('aria-label','Название места');
  const search=el('button','Найти','secondary');search.type='button';
  const row=el('div',null,'row');row.append(name,search);root.append(row);
  const hint=el('p','Поиск передаёт только введённое название сервису Open-Meteo / GeoNames. Не вводите домашние адреса или личные сведения.','muted');root.append(hint);
@@ -201,7 +201,10 @@ export function attachPlacePicker(root,initial=[]){
  const msg=el('p',null,'muted');msg.setAttribute('role','status');root.append(msg);
  function draw(){list.replaceChildren();selected.forEach((p,i)=>{const item=el('div',null,'row geo-item');const col=el('div');col.append(el('strong',p.name),el('div',[p.region,p.country].filter(Boolean).join(' · ')+(valid(p)?' · на карте':' · без координат'),'muted'));const b=el('button','×','secondary');b.type='button';b.setAttribute('aria-label','Удалить '+p.name);b.onclick=()=>{selected.splice(i,1);draw()};item.append(col,b);list.append(item)})}
  function select(p){if(selected.some(x=>x.name===p.name&&x.latitude===p.latitude&&x.longitude===p.longitude&&x.country===p.country)){msg.textContent='Это место уже добавлено.';return}selected.push(p);draw();name.value='';country.value='';region.value='';lat.value='';lon.value='';results.replaceChildren();msg.textContent='';request++;search.disabled=false}
- search.onclick=async()=>{const q=name.value.trim();if(q.length<2){msg.textContent='Введите название места.';return}const id=++request;search.disabled=true;msg.textContent='Ищем…';results.replaceChildren();
+ function searchOnEnter(e){if(e.key!=='Enter'||e.isComposing)return;e.preventDefault();e.stopPropagation();if(!e.repeat&&!search.disabled)search.click();}
+ name.addEventListener('keydown',searchOnEnter);
+ for(const field of [country,region,lat,lon])field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();if(!e.repeat&&!add.disabled)add.click();}});
+ search.onclick=async()=>{if(search.disabled)return;const q=name.value.trim();if(q.length<2){msg.textContent='Введите название места.';return}const id=++request;search.disabled=true;msg.textContent='Ищем…';results.replaceChildren();
  try{const u=new URL('https://geocoding-api.open-meteo.com/v1/search');u.search=new URLSearchParams({name:q,count:'10',language:'ru',format:'json'});const r=await fetch(u,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(id!==request||!root.isConnected)return;msg.textContent=data.results?.length?'Выберите нужное место:':'Ничего не найдено. Можно добавить вручную.';for(const p of data.results||[]){const b=el('button',p.name+' — '+[p.admin1,p.country].filter(Boolean).join(', '),'secondary geo-result');b.type='button';b.onclick=()=>select({name:p.name,region:p.admin1||null,country:p.country_code==='RU'?'Россия':p.country||null,latitude:p.latitude,longitude:p.longitude});results.append(b)}}
  catch(e){if(id===request)msg.textContent='Поиск недоступен. Добавьте место вручную.'}finally{if(id===request)search.disabled=false}};
  add.onclick=()=>{const n=name.value.trim();if(!n){msg.textContent='Введите название места выше.';return}const has=lat.value!==''||lon.value!=='';if(has&&(lat.value===''||lon.value===''||!lat.validity.valid||!lon.validity.valid)){msg.textContent='Введите обе корректные координаты или оставьте их пустыми.';return}select({name:n,country:country.value.trim()||null,region:region.value.trim()||null,latitude:has?Number(lat.value):null,longitude:has?Number(lon.value):null})};
