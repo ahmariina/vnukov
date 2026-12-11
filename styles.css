@@ -243,3 +243,7 @@ body[data-screen=auth] .auth-panel .primary{background:linear-gradient(105deg,#f
 .home-current{background:#edf2f8;background-image:none;color:#274e91}
 #profileForm .primary,#tripForm .primary{background:linear-gradient(105deg,#ff9b50,#ff6450);color:#fff}
 :root{--travel-mesh:url("./travel-mesh.svg?v=27")}
+
+/* Email and password authentication, preserving the cartographic backdrop. */
+body[data-screen=auth] .auth-panel input[type=password]{font-size:16px;min-height:50px;background:#f8fafc;border:1px solid #dfe5ec;border-radius:12px}
+.auth-links{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 20px;margin-top:20px}.auth-links .text-button{padding:5px 0;font-size:13px}.auth-links .auth-legacy-link{flex-basis:100%;font-weight:500;color:#64758b;text-align:center}.auth-panel #message{margin:14px 0 0;line-height:1.45}#accountPasswordForm .primary{background:linear-gradient(105deg,#ff9b50,#ff6450);color:#fff}
