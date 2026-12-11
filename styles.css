@@ -93,3 +93,17 @@ body[data-screen=detail] main{max-width:1120px;padding-bottom:140px}body[data-sc
 
 /* Selected place popup: positioned relative to its actual projected point. */
 .atlas-popup.atlas-popup-anchored{bottom:auto;left:auto;top:auto;width:max-content;max-width:min(310px,calc(100% - 16px));padding:14px;box-shadow:0 6px 24px #214a8b26}.atlas-popup-anchored::after{content:"";position:absolute;left:var(--anchor-x,50%);width:12px;height:12px;background:#fff;border:1px solid #d5e0f1;transform:translateX(-50%) rotate(45deg);pointer-events:none}.atlas-popup-anchored[data-side=above]::after{bottom:-7px;border-top:0;border-left:0}.atlas-popup-anchored[data-side=below]::after{top:-7px;border-bottom:0;border-right:0}.atlas-popup-anchored .map-trip-link{min-width:0;max-width:100%;text-align:left}.atlas-popup-anchored .map-trip-link span:last-child{overflow-wrap:anywhere}
+
+
+/* Country history and a calm, persistent photo layer. */
+nav button[data-view="archive"]{min-width:0}nav button[data-view="archive"] span{font-size:clamp(9px,2.65vw,11px);white-space:nowrap;letter-spacing:-.025em}
+.map-action.map-frequency{white-space:nowrap}.map-action.map-frequency[aria-pressed=true]{color:white;background:#215cce;border-color:#215cce}
+.frequency-legend{display:flex;align-items:center;gap:7px;margin-right:auto;font-size:11px;color:#526984;white-space:nowrap}.frequency-legend i{width:80px;height:7px;border-radius:8px;background:linear-gradient(90deg,transparent,#215cce);border:1px solid #c5d5eb}
+.frequency-legend[hidden],.map-previews[hidden],.map-photo-preview[hidden],.atlas-popup[hidden]{display:none!important}
+.map-photo-preview{top:0;left:0;transition:none;will-change:transform}.map-photo-preview:focus-visible{outline:2px solid #215cce;outline-offset:3px}
+.map-photo-preview::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-5px;width:10px;height:10px;background:#fff;transform:rotate(45deg);pointer-events:none}
+.atlas-canvas .country-path{cursor:pointer;outline:none}.atlas-canvas .country-path:focus-visible{stroke:#215cce;stroke-width:2}
+.atlas-popup.country-popup{width:270px;max-width:calc(100% - 16px);padding:16px;box-sizing:border-box}.country-popup>strong{font-size:21px;font-weight:720;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere}
+.country-visit-count{display:block;color:#63768d;font-size:12px;margin:6px 0 0}.country-visit-list{max-height:min(230px,31vh);overflow:auto;overscroll-behavior:contain}
+.country-visit{display:grid;gap:3px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:12px 0;color:#142238;cursor:pointer}.country-visit+.country-visit{border-top:1px solid #e0e8f4}.country-visit:first-child{margin-top:7px;border-top:1px solid #e0e8f4}.country-visit:last-child{padding-bottom:2px}.country-visit small{font-size:11px;color:#65758a;font-variant-numeric:tabular-nums}.country-trip-name{font-size:15px;line-height:1.25;font-weight:650;overflow-wrap:anywhere}.country-trip-places{font-size:12px;color:#65758a;line-height:1.35;overflow-wrap:anywhere}.country-visit:hover .country-trip-name{color:#215cce}.country-visit:focus-visible{outline:2px solid #215cce;outline-offset:-2px}
+@media(max-width:700px){body[data-screen=home] .atlas-toolbar, .atlas-dialog .atlas-toolbar{gap:6px}.map-actions{gap:5px}.map-action.map-frequency{padding:9px 10px}.frequency-legend{font-size:10px;gap:5px}.frequency-legend i{width:52px}}
