@@ -238,3 +238,8 @@ body[data-screen=auth] .auth-panel .primary{background:linear-gradient(105deg,#f
 .home-current{background-image:var(--travel-mesh-pale);color:#274e91}
 @media(min-width:701px){body[data-screen=auth] .auth-gradient{background-size:cover,100% 100%}}
 @media(max-width:700px){body[data-screen=auth] .auth-gradient{background-size:auto 100%,100% 100%;background-position:center}.auth-city{font-size:12px;padding:7px 10px}.auth-city-kazan{top:9%;left:6%}.auth-city-petro{top:17%;right:5%}.auth-city-moscow{top:auto;bottom:10%;left:6%}.auth-city-kivach{top:auto;bottom:18%;right:5%}body[data-screen=auth] #view>.auth-panel{padding:27px 24px;border-radius:25px}body[data-screen=auth] .auth-panel h2{font-size:27px}}
+
+/* Consistent primary save action. City value is neutral again. */
+.home-current{background:#edf2f8;background-image:none;color:#274e91}
+#profileForm .primary,#tripForm .primary{background:linear-gradient(105deg,#ff9b50,#ff6450);color:#fff}
+:root{--travel-mesh:url("./travel-mesh.svg?v=27")}

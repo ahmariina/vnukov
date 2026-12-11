@@ -29,6 +29,23 @@ function mesh(g,x,y,w,h,opacity=1){
  ]){const cx=x+w*fx,cy=y+h*fy,rad=Math.max(w*.65,h)*r;const grad=g.createRadialGradient(cx,cy,0,cx,cy,rad);for(const [p,c] of stops)grad.addColorStop(p,c);g.fillStyle=grad;g.fillRect(x,y,w,h);}
  g.restore();
 }
+
+// Same vector gradient and cartographic artwork as the authorization screen.
+let brandBackdropPromise;
+function brandBackdrop(){
+ if(!brandBackdropPromise)brandBackdropPromise=Promise.all(['./travel-mesh.svg?v=27','./cartography.svg?v=26'].map(url=>photo(url).catch(()=>null)));
+ return brandBackdropPromise;
+}
+async function drawBrandBackdrop(g,w,h){
+ const [gradient,contours]=await brandBackdrop();
+ if(gradient)g.drawImage(gradient,0,0,w,h);
+ else{const base=g.createLinearGradient(0,0,w,h);base.addColorStop(0,'#ffb66c');base.addColorStop(.55,'#ff9b88');base.addColorStop(1,'#e5a7bc');g.fillStyle=base;g.fillRect(0,0,w,h);g.save();g.translate(0,h);g.scale(w,h);const cool=g.createRadialGradient(0,0,0,0,0,.8);cool.addColorStop(0,'#59b5f7');cool.addColorStop(.45,'#83b9ee');cool.addColorStop(1,'#83b9ee00');g.fillStyle=cool;g.fillRect(0,-1,1,1);g.restore();}
+ if(contours){g.save();g.globalAlpha=.95;g.drawImage(contours,0,0,w,h);g.restore();}
+}
+function posterPin(g,x,y,r,color='#ff6234'){
+ g.save();g.strokeStyle=color;g.lineWidth=2;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke();g.restore();
+}
+
 function softRoute(g,x,y,w,h,opacity=.55){
  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.globalAlpha=opacity;const cx=x+w*.81,cy=y+h*.5,r=Math.max(1,Math.min(w*.16,h*.43));
  g.strokeStyle='#7d9bcf';g.lineWidth=1.3;g.save();g.translate(cx,cy);g.rotate(-.27);g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();
@@ -59,28 +76,32 @@ export async function makeTripPoster({icon,trip,svg=null,localCredit=false}){
  const urls=[...new Set([trip.cover,...(trip.photos||[]).map(p=>p.url)].filter(Boolean))].slice(0,3);
  const [photos,routeMap]=await Promise.all([Promise.all(urls.map(url=>photo(url).catch(()=>null))).then(list=>list.filter(Boolean)),svg?svgImage(svg):Promise.resolve(null)]);
  if(urls.length&&!photos.length)throw Error('Не удалось загрузить фотографии. Обновите страницу и повторите.');
- const H=photos.length?1800:1440,{canvas:c,g}=posterSurface(1080,H);mesh(g,0,0,1080,H,.62);
- await smallBrand(g,icon);rightText(g,'ПУТЕШЕСТВИЕ',1032,52,21,BLUE,650);
- fit(g,trip.title||'Путешествие',48,143,984,86,INK,750,39);
- text(g,tripDates(trip),52,245,30,BLUE,650);
- if(photos.length===1)crop(g,photos[0],48,312,984,456,26);
- else if(photos.length>1){crop(g,photos[0],48,312,650,456,26);const x=710,w=322;if(photos.length===2)crop(g,photos[1],x,312,w,456,26);else{crop(g,photos[1],x,312,w,222,20);crop(g,photos[2],x,546,w,222,20);}}
- const mapY=photos.length?808:312,mapH=photos.length?400:480;
- g.save();round(g,48,mapY,984,mapH,26);g.clip();g.fillStyle='#ffffff';g.fillRect(48,mapY,984,mapH);
+ const H=photos.length?1720:1240,{canvas:c,g}=posterSurface(1080,H);await drawBrandBackdrop(g,1080,H);
+ await smallBrand(g,icon,56,36);
+ fit(g,trip.title||'Путешествие',56,142,968,85,INK,750,39);
+ text(g,tripDates(trip),58,242,28,'#34445c',500);
+ if(photos.length===1)crop(g,photos[0],48,304,984,484,24);
+ else if(photos.length>1){crop(g,photos[0],48,304,650,484,24);const x=710,w=322;if(photos.length===2)crop(g,photos[1],x,304,w,484,24);else{crop(g,photos[1],x,304,w,236,20);crop(g,photos[2],x,552,w,236,20);}}
+ const mapY=photos.length?812:304,mapH=400;
+ g.save();round(g,48,mapY,984,mapH,24);g.clip();g.fillStyle='#ffffff';g.fillRect(48,mapY,984,mapH);
  if(routeMap)contain(g,routeMap,48,mapY,984,mapH);
  else{text(g,'Карта недоступна',78,mapY+35,26,MUTED,600);softRoute(g,80,mapY+80,920,mapH-100,.75);}
- g.restore();if(routeMap)rightText(g,localCredit?'Natural Earth · © OpenStreetMap contributors':'Natural Earth',1032,mapY+mapH+7,15,MUTED,400);
- const detailsY=mapY+mapH+48;
- const locations=[...new Set((trip.places||[]).filter(Boolean))];
- timelineLine(g,48,detailsY,1032,detailsY,'#c7d4e7',1.5);
- text(g,'МЕСТА',50,detailsY+22,20,MUTED,650);
+ g.restore();if(routeMap)rightText(g,localCredit?'Natural Earth · © OpenStreetMap contributors':'Natural Earth',1028,mapY+mapH+7,15,'#364c65',400);
+ const detailsY=mapY+mapH+38;
+ const allLocations=[...new Set((trip.places||[]).filter(Boolean))];
+ const norm=s=>String(s||'').trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+ const locations=allLocations.length===1&&norm(allLocations[0])===norm(trip.title)?[]:allLocations;
  const companion=trip.solo?'Один':(trip.people||[]).join(', ');
- const placesHeight=wrap(g,locations.join(' · ')||'Не указаны',50,detailsY+57,companion?660:980,34,INK,700,2);
- if(companion){text(g,'СПУТНИКИ',760,detailsY+22,20,MUTED,650);wrap(g,companion,760,detailsY+57,272,25,INK,650,2);}
- let bottom=detailsY+Math.max(145,57+placesHeight+16);
- if(trip.memories){text(g,'ВОСПОМИНАНИЕ',50,bottom,20,MUTED,650);const used=wrap(g,trip.memories,50,bottom+32,980,27,INK,500,3);bottom+=32+used+20;}
- const footer=H-62;const graphicH=footer-16-bottom;if(graphicH>=45)softRoute(g,48,bottom,984,graphicH,.62);
- timelineLine(g,48,footer,1032,footer,'#bfcce0',1.4);text(g,'МОЯ ГЕОГРАФИЯ',48,footer+21,18,MUTED,650);rightText(g,String(trip.year||trip.trip_year||''),1032,footer+16,24,BLUE,700);
+ const facts=Boolean(locations.length||companion||trip.memories);
+ if(facts){
+  const inner=76,right=1024,blockH=(locations.length||companion?138:0)+(trip.memories?172:0);
+  fill(g,48,detailsY,984,Math.max(138,blockH),24,'#fffffff2');
+  let y=detailsY+25;
+  if(locations.length){text(g,'МЕСТА',inner,y,19,MUTED,650);wrap(g,locations.join(' · '),inner,y+34,companion?610:910,32,INK,700,2);}
+  if(companion){const x=locations.length?724:inner;text(g,'СПУТНИКИ',x,y,19,MUTED,650);wrap(g,companion,x,y+34,locations.length?280:900,28,INK,650,2);}
+  if(locations.length||companion)y+=138;
+  if(trip.memories){if(locations.length||companion)timelineLine(g,inner,y-14,right-20,y-14,'#e1e6ee',1.2);text(g,'ВОСПОМИНАНИЕ',inner,y,19,MUTED,650);wrap(g,trip.memories,inner,y+32,908,26,INK,500,3);}
+ }
  return {canvas:c,filename:'vnukov-trip-'+trip.id+'.png'};
 }
 
@@ -118,13 +139,14 @@ export async function makeTimelinePosters({trips,icon}){
  const results=[];
  for(let pi=0;pi<pages.length;pi++){
   const list=pages[pi],groups=new Map();for(const t of list){const y=timelineYear(t);if(!groups.has(y))groups.set(y,[]);groups.get(y).push(t)}
-  const W=1080,H=232+groups.size*72+list.length*156+172,{canvas:c,g}=posterSurface(W,H);
-  mesh(g,0,Math.max(0,H-400),W,Math.min(400,H),.38);
+  const W=1080,H=232+groups.size*72+list.length*156+134,{canvas:c,g}=posterSurface(W,H);
+  await drawBrandBackdrop(g,W,H);
+  fill(g,48,220,984,groups.size*72+list.length*156+26,26,'#fffffff2');
   await smallBrand(g,icon,56,36);
   text(g,'Хронология путешествий',56,135,57,INK,700);
-  timelineLine(g,56,214,1024,214,'#d7e0eb',1.25);
+  
   const photos=await Promise.all(list.map(t=>t.cover?photo(t.cover).catch(()=>null):Promise.resolve(null)));const byTrip=new Map(list.map((t,i)=>[t.id,photos[i]]));
-  let y=232;const lineX=203;timelineLine(g,lineX,y+31,lineX,y+groups.size*72+list.length*156-78,'#bfcce0',1.5,[4,7]);
+  let y=240;const lineX=203;timelineLine(g,lineX,y+31,lineX,y+groups.size*72+list.length*156-78,'#bfcce0',1.5,[4,7]);
   const normalized=s=>String(s||'').trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
   for(const [year,items] of groups){
    text(g,String(year),56,y+8,43,INK,650);timelineDot(g,lineX,y+31,5.5,'#8ba0bd');timelineLine(g,lineX+19,y+31,1024,y+31,'#dce4ef',1.25);y+=72;
@@ -141,8 +163,8 @@ export async function makeTimelinePosters({trips,icon}){
     y+=156;
    }
   }
-  softRoute(g,56,y+5,968,H-y-19,.35);
-  if(pages.length>1)rightText(g,String(pi+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0'),1024,H-32,18,MUTED,500);
+  
+  if(pages.length>1)rightText(g,String(pi+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0'),1024,H-32,18,'#34445c',500);
   results.push({canvas:c,filename:'vnukov-timeline-'+period.replace(/[^0-9]+/g,'-')+(pages.length>1?'-'+(pi+1):'')+'.png'});
  }
  return results;
