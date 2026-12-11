@@ -265,3 +265,25 @@ body[data-screen=auth] .auth-panel input[type=password]{font-size:16px;min-heigh
 @media(max-width:600px){
  .stats-overview .stats-total,.stats-overview .stats-highlight.brand-cartography{background-size:100% 100%;background-position:center}
 }
+
+/* Password visibility, country field, and responsive two-column trip editing. */
+.password-wrap{position:relative;display:block;width:100%;min-width:0}
+.password-wrap input{width:100%;padding-right:48px!important}
+.password-eye{position:absolute;top:50%;right:7px;transform:translateY(-50%);width:38px;height:38px;display:grid;place-items:center;border:0!important;background:transparent!important;color:#64758b;padding:8px!important;min-height:0!important;box-shadow:none!important;border-radius:8px}
+.password-eye svg{width:21px;height:21px}
+.password-eye:focus-visible{outline:2px solid #174ee8;outline-offset:1px}
+body[data-screen=auth] .auth-panel .password-wrap input{font-size:16px;min-height:50px;background:#f8fafc;border:1px solid #dfe5ec;border-radius:12px}
+#tripForm .trip-form-column{min-width:0}
+#tripForm .trip-photos>.field:first-child{margin-top:0}
+.country-field-hint{font-weight:400;font-size:12px;line-height:1.35}
+@media(min-width:850px){
+ body[data-screen=add] main,body[data-screen=edit] main{max-width:1080px}
+ body[data-screen=add] #view,body[data-screen=edit] #view{max-width:none}
+ #tripForm{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 36px;align-items:start;padding:28px}
+ #tripForm>.primary,#tripForm>#message,#tripForm>.edit-cancel{grid-column:1/-1}
+ #tripForm .trip-form-column>.field:first-child{margin-top:0}
+}
+.frequency-map .frequency-legend{gap:12px}
+.frequency-map .frequency-key{display:inline-flex;align-items:center;gap:5px;font-weight:550;font-size:11px}
+.frequency-map .frequency-legend .frequency-band{width:15px;height:15px;border:1px solid #17232e26;border-radius:3px;background-image:none}
+@media(max-width:700px){.frequency-map .frequency-legend{gap:8px}.frequency-map .frequency-key{font-size:10px;gap:3px}.frequency-map .frequency-legend .frequency-band{width:12px;height:12px}}
