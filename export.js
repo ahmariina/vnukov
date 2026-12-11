@@ -14,33 +14,32 @@ function crop(ctx,img,x,y,w,h,r=20){ctx.save();round(ctx,x,y,w,h,r);ctx.clip();c
 function contain(ctx,img,x,y,w,h){const k=Math.min(w/img.width,h/img.height);ctx.drawImage(img,x+(w-img.width*k)/2,y+(h-img.height*k)/2,img.width*k,img.height*k)}
 function canvas(){const c=document.createElement('canvas');c.width=1920;c.height=1080;const ctx=c.getContext('2d');if(!ctx)throw Error('Экспорт недоступен.');ctx.fillStyle=PAPER;ctx.fillRect(0,0,c.width,c.height);return {c,ctx}}
 async function brand(ctx,icon){const node=new DOMParser().parseFromString(icon,'image/svg+xml').documentElement;node.setAttribute('width','156');node.setAttribute('height','156');const im=await svgImage(node);ctx.drawImage(im,48,30,78,78);text(ctx,'Внуков',144,31,42,INK,700);text(ctx,'и там и тут',144,72,37,INK,700)}
-function credit(ctx,x=1868,y=1033){ctx.textAlign='right';ctx.font='400 17px Arial, sans-serif';ctx.fillStyle=MUTED;ctx.textBaseline='top';ctx.fillText('Natural Earth',x,y);ctx.textAlign='left'}
+function credit(ctx,x=1868,y=1033,local=false){ctx.textAlign='right';ctx.font='400 17px Arial, sans-serif';ctx.fillStyle=MUTED;ctx.textBaseline='top';ctx.fillText(local?'Natural Earth · © OpenStreetMap contributors':'Natural Earth',x,y);ctx.textAlign='left'}
 async function download(c,name){const blob=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!blob)throw Error('Не удалось создать PNG.');const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
-export async function exportMapPoster({svg,icon,period,count,mode,trip}){
+export async function exportMapPoster({svg,icon,period,count,mode,trip,localCredit=false}){
  const {c,ctx}=canvas();await brand(ctx,icon);
  const title=trip?'Карта путешествия':'Карта путешествий';
  ctx.textAlign='right';ctx.textBaseline='top';ctx.font='600 25px Arial, sans-serif';ctx.fillStyle=MUTED;ctx.fillText(title,1870,60);ctx.textAlign='left';
  fill(ctx,40,130,1840,840,30,MAP);ctx.save();round(ctx,40,130,1840,840,30);ctx.clip();contain(ctx,await svgImage(svg),50,142,1820,816);ctx.restore();
  fit(ctx,trip?trip.title:period,48,994,700,34,INK,700);
  text(ctx,pluralPlaces(count),790,998,29,BLUE,700);
- text(ctx,trip?String(trip.year):mode,1150,1001,25,MUTED,500);credit(ctx);
+ text(ctx,trip?String(trip.year):mode,1150,1001,25,MUTED,500);credit(ctx,1868,1033,localCredit);
  await download(c,'vnukov-map-'+(trip?trip.id:period==='Все годы'?'all':period)+'.png');
 }
 function tripDates(t){const date=d=>d.split('-').reverse().join('.');return t.start_date?[date(t.start_date),t.end_date?date(t.end_date):''].filter(Boolean).join(' — '):t.trip_month?new Intl.DateTimeFormat('ru',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(t.year,t.trip_month-1,1))):String(t.year)}
-export async function exportTripPoster({svg,icon,trip,count}){
+export async function exportTripPoster({svg,icon,trip,count,localCredit=false}){
  const urls=[...new Set([trip.cover,...(trip.photos||[]).map(p=>p.url)].filter(Boolean))].slice(0,3);
  const [map,...photos]=await Promise.all([svgImage(svg),...urls.map(photo)]);
- const {c,ctx}=canvas();await brand(ctx,icon);text(ctx,'ЛИЧНАЯ ГЕОГРАФИЯ  /  '+trip.year,1340,61,24,BLUE,600);
- fit(ctx,trip.title,48,139,1815,70,INK,700);text(ctx,tripDates(trip),50,221,28,MUTED,500);
- const mapW=photos.length?1120:1832;
- fill(ctx,44,274,mapW,540,27,MAP);ctx.save();round(ctx,44,274,mapW,540,27);ctx.clip();contain(ctx,map,54,284,mapW-20,520);ctx.restore();
- if(photos.length){const x=1180,w=696;if(photos.length===1)crop(ctx,photos[0],x,274,w,540,26);else{crop(ctx,photos[0],x,274,w,310,24);if(photos.length===2)crop(ctx,photos[1],x,596,w,218,24);else{crop(ctx,photos[1],x,596,342,218,22);crop(ctx,photos[2],x+354,596,342,218,22)}}}
- ctx.strokeStyle='#dce6f2';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(48,838);ctx.lineTo(1872,838);ctx.stroke();
+ const {c,ctx}=canvas();await brand(ctx,icon);
+ ctx.fillStyle='#f0f5fc';ctx.fillRect(40,132,1840,896);
+ fit(ctx,trip.title,70,158,1050,76,INK,700);text(ctx,tripDates(trip),74,249,28,MUTED,500);
+ text(ctx,'ЛИЧНАЯ ГЕОГРАФИЯ',1370,167,23,BLUE,700);text(ctx,String(trip.year),1370,202,48,BLUE,700);
+ const mapW=photos.length?1000:1780;
+ fill(ctx,70,310,mapW,510,20,'#e4edf5');ctx.save();round(ctx,70,310,mapW,510,20);ctx.clip();contain(ctx,map,70,310,mapW,510);ctx.restore();
+ if(photos.length){const x=1090,w=760;if(photos.length===1)crop(ctx,photos[0],x,310,w,510,20);else{crop(ctx,photos[0],x,310,w,308,20);if(photos.length===2)crop(ctx,photos[1],x,630,w,190,20);else{crop(ctx,photos[1],x,630,374,190,20);crop(ctx,photos[2],x+386,630,374,190,20)}}}
  const companion=trip.solo?'Один':(trip.people||[]).join(', ');
- text(ctx,'ГЕОГРАФИЯ',48,857,19,MUTED,700);text(ctx,pluralPlaces((trip.geo||[]).length||count),48,885,36,BLUE,700);wrap(ctx,(trip.places||[]).join(' → '),48,932,590,25,INK,500,2);
- text(ctx,'КОМПАНИЯ',675,857,19,MUTED,700);wrap(ctx,companion||'Не указана',675,891,430,30,INK,600,2);
  const duration=trip.start_date&&trip.end_date?Math.round((Date.parse(trip.end_date)-Date.parse(trip.start_date))/86400000)+1:null;
- text(ctx,trip.memories?'ВОСПОМИНАНИЕ':duration>0?'ПРОДОЛЖИТЕЛЬНОСТЬ':'ДЕТАЛИ',1155,857,19,MUTED,700);
- wrap(ctx,trip.memories||(duration>0?duration+' '+(duration%100>=11&&duration%100<=14?'дней':duration%10===1?'день':duration%10>=2&&duration%10<=4?'дня':'дней'):(trip.tags||[]).join(' · ')||'—'),1155,890,705,28,INK,500,3);
- credit(ctx);await download(c,'vnukov-trip-'+trip.id+'.png');
+ const facts=[['МЕСТА',pluralPlaces((trip.geo||[]).length||count),(trip.places||[]).join(' → ')],['КОМПАНИЯ',companion||'Не указана',''],[trip.memories?'ВОСПОМИНАНИЕ':'ПРОДОЛЖИТЕЛЬНОСТЬ',trip.memories|| (duration>0?duration+' '+(duration%100>=11&&duration%100<=14?'дней':duration%10===1?'день':duration%10>=2&&duration%10<=4?'дня':'дней'):'—'),trip.memories&&duration>0?duration+' дн. в поездке':'']];
+ for(const [i,[label,value,note]] of facts.entries()){const x=70+i*600;fill(ctx,x,840,580,164,18,'#fff');text(ctx,label,x+22,855,18,MUTED,700);const used=wrap(ctx,value,x+22,883,536,i===2?30:36,i===0?BLUE:INK,700,2);if(note&&used<70)wrap(ctx,note,x+22,883+used+4,536,21,MUTED,500,1)}
+ credit(ctx,1850,1041,localCredit);await download(c,'vnukov-trip-'+trip.id+'.png');
 }
