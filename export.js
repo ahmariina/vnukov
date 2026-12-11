@@ -66,9 +66,9 @@ export async function makeTripPoster({icon,trip,svg=null,localCredit=false}){
  if(photos.length===1)crop(g,photos[0],48,312,984,456,26);
  else if(photos.length>1){crop(g,photos[0],48,312,650,456,26);const x=710,w=322;if(photos.length===2)crop(g,photos[1],x,312,w,456,26);else{crop(g,photos[1],x,312,w,222,20);crop(g,photos[2],x,546,w,222,20);}}
  const mapY=photos.length?808:312,mapH=photos.length?400:480;
- g.save();round(g,48,mapY,984,mapH,26);g.clip();g.fillStyle='#f0f3ed';g.fillRect(48,mapY,984,mapH);
+ g.save();round(g,48,mapY,984,mapH,26);g.clip();g.fillStyle='#ffffff';g.fillRect(48,mapY,984,mapH);
  if(routeMap)contain(g,routeMap,48,mapY,984,mapH);
- else{mesh(g,48,mapY,984,mapH,.56);text(g,'Карта недоступна',78,mapY+35,26,MUTED,600);softRoute(g,80,mapY+80,920,mapH-100,.75);}
+ else{text(g,'Карта недоступна',78,mapY+35,26,MUTED,600);softRoute(g,80,mapY+80,920,mapH-100,.75);}
  g.restore();if(routeMap)rightText(g,localCredit?'Natural Earth · © OpenStreetMap contributors':'Natural Earth',1032,mapY+mapH+7,15,MUTED,400);
  const detailsY=mapY+mapH+48;
  const locations=[...new Set((trip.places||[]).filter(Boolean))];

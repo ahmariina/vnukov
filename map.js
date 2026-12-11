@@ -1,4 +1,4 @@
-import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=21';
+import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=22';
 // Vector geography: Natural Earth via world-atlas and bundled public hydrology; trip coordinates stay local.
 let version=0, cleanup=null, geographyPromise, hydroPromise;
 function hydro(){if(!hydroPromise){const files=[...Array.from({length:4},(_,i)=>'hydro-0-'+i),...Array.from({length:6},(_,i)=>'hydro-1-'+i)];hydroPromise=Promise.all(files.map(n=>fetch('./geo/'+n+'.json').then(r=>{if(!r.ok)throw Error('hydro data');return r.json()}))).then(parts=>parts.flatMap(p=>p.features)).catch(e=>{hydroPromise=null;throw e});}return hydroPromise;}
@@ -155,7 +155,7 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
   try{
    if(fitRoute){mode='all';redraw();const ratio=width/height,cx=box[0]+box[2]/2,cy=box[1]+box[3]/2,w=Math.max(box[2],box[3]*ratio),h=w/ratio;setBox([cx-w/2,cy-h/2,w,h],true);}
    drawMarkers({width,height});
-   const copy=svg.cloneNode(true);if(frequency||fitRoute){copy.prepend(svgEl('rect',{x:box[0],y:box[1],width:box[2],height:box[3],fill:frequency?'#f7faff':'#f0f3ed'}));}copy.setAttribute('width',width);copy.setAttribute('height',height);copy.removeAttribute('role');return copy;
+   const copy=svg.cloneNode(true);if(fitRoute){const land=copy.firstElementChild;if(land?.getAttribute('fill')==='#f0f3ed')land.setAttribute('fill','#ffffff');}if(frequency||fitRoute){copy.prepend(svgEl('rect',{x:box[0],y:box[1],width:box[2],height:box[3],fill:frequency?'#f7faff':'#ffffff'}));}copy.setAttribute('width',width);copy.setAttribute('height',height);copy.removeAttribute('role');return copy;
   }finally{if(fitRoute){mode=oldMode;redraw();setBox(oldBox)}else drawMarkers();}
  }
  const modeLabel=()=>({world:'Мир',ru:'Россия',all:route?'Маршрут':'Мои места'})[mode]+(frequency?' · Частота посещений':'');
