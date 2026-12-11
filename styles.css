@@ -127,12 +127,12 @@ body[data-screen=edit] #view{max-width:650px}.edit-photo-grid{display:grid;grid-
 :root{--blue:#174ee8;--orange:#ff6234}
 nav .add,nav .add[aria-current=page]{background:var(--orange);color:#fff!important}nav .add svg{color:#fff;stroke:currentColor}
 .stats-highlight{background:#174ee8}.stats-highlight svg{width:100%;height:100%;pointer-events:none}
-.frequency-map .atlas-canvas{background:radial-gradient(ellipse at 48% 20%,#30354e 0%,#202338 50%,#191b2a 100%);border:1px solid #303348;border-radius:22px;max-width:1450px;margin:0 auto}
-.frequency-map .atlas-canvas .country-path:focus-visible{stroke:#fff;stroke-width:1.6}
+.frequency-map .atlas-canvas{background:#f7faff;border:1px solid #e1e8f3;border-radius:22px;max-width:1450px;margin:0 auto}
+.frequency-map .atlas-canvas .country-path:focus-visible{stroke:#174ee8;stroke-width:1.6}
 .frequency-map .atlas-footer{padding-top:12px;padding-bottom:12px}
 .frequency-map .frequency-legend{display:flex;align-items:center;gap:7px;white-space:nowrap;flex-wrap:wrap}
-.frequency-map .frequency-legend .frequency-empty{width:12px;height:12px;border-radius:3px;background:#34374c;border:1px solid #25263a;margin-right:8px}
-.frequency-map .frequency-legend .frequency-ramp{width:72px;height:10px;border:1px solid #aeb8cc;background:linear-gradient(90deg,#a5c9f1,#fff);border-radius:4px}
+.frequency-map .frequency-legend .frequency-empty{width:12px;height:12px;border-radius:3px;background:#eef2f8;border:1px solid #b6c4d9;margin-right:8px}
+.frequency-map .frequency-legend .frequency-ramp{width:72px;height:10px;border:1px solid #b6c4d9;background:linear-gradient(90deg,#e1edff,#5185eb);border-radius:4px}
 .atlas-dialog .frequency-map .atlas-canvas{border-radius:0;border-left:0;border-right:0;max-width:none}
 @media(min-width:701px){body[data-screen=home] .frequency-map .atlas-canvas{width:calc(100% - 48px)}.atlas-dialog .frequency-map .atlas-canvas{width:100%}}
 @media(max-width:700px){.frequency-map .atlas-canvas{width:calc(100% - 28px);border-radius:16px}.atlas-dialog .frequency-map .atlas-canvas{width:100%}.frequency-map .frequency-legend{gap:5px}}
