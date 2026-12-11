@@ -1,4 +1,4 @@
-import {exportMapPoster,exportTripPoster} from './export.js?v=18';
+import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=19';
 // Vector geography: Natural Earth via world-atlas and bundled public hydrology; trip coordinates stay local.
 let version=0, cleanup=null, geographyPromise, hydroPromise;
 function hydro(){if(!hydroPromise){const files=[...Array.from({length:4},(_,i)=>'hydro-0-'+i),...Array.from({length:6},(_,i)=>'hydro-1-'+i)];hydroPromise=Promise.all(files.map(n=>fetch('./geo/'+n+'.json').then(r=>{if(!r.ok)throw Error('hydro data');return r.json()}))).then(parts=>parts.flatMap(p=>p.features)).catch(e=>{hydroPromise=null;throw e});}return hydroPromise;}
@@ -40,8 +40,8 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  const modes=el('div',null,'map-modes');bar.append(modes);
  const actions=el('div',null,'map-actions');bar.append(actions);
  const frequencyBtn=null;
- const exportBtn=el('button','Экспорт карты','map-action');exportBtn.type='button';actions.append(exportBtn);
- const collageBtn=route?el('button','Скачать карточку','map-action map-collage'):null;if(collageBtn){collageBtn.type='button';actions.append(collageBtn);}
+ const exportBtn=el('button','Экспорт карты','map-action');exportBtn.type='button';if(!route)actions.append(exportBtn);
+ const collageBtn=route?el('button','Карточка путешествия','map-action map-collage'):null;if(collageBtn){collageBtn.type='button';actions.append(collageBtn);}
  const openBtn=el('button','⛶','map-action map-expand');openBtn.type='button';openBtn.setAttribute('aria-label','Открыть карту на весь экран');openBtn.title='На весь экран';actions.append(openBtn);
  const canvas=el('div',null,'atlas-canvas');section.append(canvas);const svg=svgEl('svg',{xmlns:NS,viewBox:'0 0 1000 560',role:'group','aria-label':'Карта посещённых мест',preserveAspectRatio:'xMidYMid meet'});canvas.append(svg);
  const previews=el('div',null,'map-previews');canvas.append(previews);
@@ -159,14 +159,11 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
   }finally{if(fitRoute){mode=oldMode;redraw();setBox(oldBox)}else drawMarkers();}
  }
  const modeLabel=()=>({world:'Мир',ru:'Россия',all:route?'Маршрут':'Мои места'})[mode]+(frequency?' · Частота посещений':'');
- async function runExport(button,collage){if(!data||button.disabled)return;button.disabled=true;const original=button.textContent;button.textContent='Создаём…';status.textContent='';try{
-  if(collage){await loadLocal();const trip=trips[0],hasPhotos=Boolean(trip.cover||(trip.photos||[]).some(p=>p.url));const count=unique((trip.geo||[]).filter(valid)).length;await exportTripPoster({svg:snapshot(hasPhotos?1100:1812,520,true),icon:brandIcon,trip,count,localCredit:false});}
-  else {if(route&&mode==='all')await loadLocal();await exportMapPoster({svg:snapshot(1820,816),localCredit:false,icon:brandIcon,period:year.value||'Все годы',count:groups.length,mode:modeLabel(),trip:route?trips[0]:null});}
- }catch(e){if(v===version)status.textContent=e?.message||'Не удалось сохранить изображение. Попробуйте ещё раз.'}finally{button.disabled=false;button.textContent=original}}
- exportBtn.onclick=()=>runExport(exportBtn,false);if(collageBtn)collageBtn.onclick=()=>runExport(collageBtn,true);
+ async function runExport(){if(!data||exportBtn.disabled)return;popup.hidden=true;try{const shot=snapshot(1800,680);const period=year.value||'Все годы',count=groups.length,caption=modeLabel();openPosterPreview({title:'Карта путешествий',description:'Изображение карты за выбранный период.',wide:true,generate:()=>makeMapPoster({svg:shot,icon:brandIcon,period,count,mode:caption,localCredit:false})});}catch(e){status.textContent=e?.message||'Не удалось создать изображение.'}}
+ exportBtn.onclick=runExport;if(collageBtn)collageBtn.onclick=()=>{popup.hidden=true;openPosterPreview({title:'Карточка путешествия',description:'Фотографии и воспоминания · вертикальный постер.',generate:()=>makeTripPoster({icon:brandIcon,trip:trips[0]})});};
  for(const [id,label] of (route?[['all','Маршрут'],['world','Мир'],['ru','Россия']]:[['world','Мир'],['ru','Россия'],['all','Мои места'],['frequency','Частота']])){const b=el('button',label,'chip');b.type='button';b.setAttribute('aria-pressed',String(id===mode));b.onclick=()=>{frequency=id==='frequency';mode=frequency?'world':id;for(const x of modes.children)x.setAttribute('aria-pressed',String(x===b));redraw()};modes.append(b)}
  if(frequencyBtn)frequencyBtn.onclick=()=>{if(!data)return;frequency=!frequency;frequencyBtn.setAttribute('aria-pressed',String(frequency));const old=box.slice();redraw();setBox(old,true)};
- year.onchange=redraw;exportBtn.disabled=true;if(collageBtn)collageBtn.disabled=true;geography().then(d=>{if(v!==version)return;data=d;index=countryIndex(d.features,d.d3);exportBtn.disabled=false;if(collageBtn)collageBtn.disabled=false;redraw()}).catch(()=>{if(v===version)status.textContent='Не удалось загрузить карту. Обновите страницу.'});
+ year.onchange=redraw;exportBtn.disabled=true;geography().then(d=>{if(v!==version)return;data=d;index=countryIndex(d.features,d.d3);exportBtn.disabled=false;if(collageBtn)collageBtn.disabled=false;redraw()}).catch(()=>{if(v===version)status.textContent='Не удалось загрузить карту. Обновите страницу.'});
 }
 export function attachPlacePicker(root,initial=[]){
  const selected=initial.map(p=>({name:p.name,region:p.region??null,country:p.country??null,latitude:p.latitude??null,longitude:p.longitude??null}));let request=0;

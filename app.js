@@ -1,6 +1,6 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm';
-import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=18';
-import {makeTimelinePosters,downloadTimelinePoster} from './export.js?v=18';
+import {disposeMap,showTravelMap,attachPlacePicker} from './map.js?v=19';
+import {makeTimelinePosters,openPosterPreview} from './export.js?v=19';
 let chosenPlaces=[];
 const db=createClient('https://uuvqpsywvubdaapgfqwj.supabase.co','sb_publishable_w9ndhsUnkr9_Lh2pog5reA_Sw6S2YES');
 const view=document.querySelector('#view'), nav=document.querySelector('nav'), avatar=document.querySelector('.avatar');
@@ -86,12 +86,8 @@ function extraTravelStats(){const visits=new Map(),months=Array(12).fill(0),coun
 }
 
 function openTimelineExport(){
- if(!trips.length)return;const snapshot=trips.slice(),dialog=document.createElement('dialog');dialog.className='timeline-dialog';dialog.setAttribute('aria-label','Экспорт таймлайна');
- dialog.innerHTML='<div class="timeline-dialog-head"><div><span class="stats-kicker">Экспорт / PNG</span><h2>Моя история<span class="accent">.</span></h2></div><button type="button" class="timeline-dialog-close" aria-label="Закрыть">×</button></div><div class="timeline-export-controls"><label>Период<select id="timelinePeriod"><option value="">Все годы</option>'+[...new Set(snapshot.map(t=>t.year))].sort((a,b)=>b-a).map(y=>'<option>'+esc(y)+'</option>').join('')+'</select></label><p class="muted">Постер с датами, местами и фотографиями поездок.</p></div><div class="timeline-export-status" role="status"></div><div class="timeline-export-preview"></div><div class="timeline-export-bottom"><div class="timeline-export-pages"><button type="button" class="secondary" data-timeline-prev aria-label="Предыдущий лист">←</button><span></span><button type="button" class="secondary" data-timeline-next aria-label="Следующий лист">→</button></div><button type="button" class="primary timeline-export-save">Скачать PNG</button></div>';
- document.body.append(dialog);const select=dialog.querySelector('select'),status=dialog.querySelector('.timeline-export-status'),preview=dialog.querySelector('.timeline-export-preview'),save=dialog.querySelector('.timeline-export-save'),pager=dialog.querySelector('.timeline-export-pages'),prev=pager.querySelector('[data-timeline-prev]'),next=pager.querySelector('[data-timeline-next]'),number=pager.querySelector('span');let token=0,page=0,posters=[];
- const display=()=>{preview.replaceChildren();if(posters[page]){const canvas=posters[page].canvas;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Предпросмотр таймлайна, лист '+(page+1));preview.append(canvas)}pager.hidden=posters.length<=1;number.textContent=(page+1)+' / '+posters.length;prev.disabled=page<=0;next.disabled=page>=posters.length-1;save.disabled=!posters.length;save.textContent=posters.length>1?'Скачать лист '+(page+1)+' в PNG':'Скачать PNG'};
- async function generate(){const request=++token;posters=[];page=0;display();status.textContent='Создаём постер…';const list=snapshot.filter(t=>!select.value||String(t.year)===select.value);try{const icon=await fetch('./icon.svg?v=16').then(r=>r.ok?r.text():null).catch(()=>null);const result=await makeTimelinePosters({trips:list,icon});if(request!==token||!dialog.isConnected)return;posters=result;status.textContent=posters.length>1?'Хронология разделена на '+posters.length+' листа, чтобы текст оставался читаемым.':'';display()}catch(e){if(request===token&&dialog.isConnected)status.textContent=e.message||'Не удалось создать таймлайн.'}}
- select.onchange=generate;prev.onclick=()=>{if(page>0){page--;display()}};next.onclick=()=>{if(page<posters.length-1){page++;display()}};save.onclick=async()=>{if(!posters[page])return;save.disabled=true;try{await downloadTimelinePoster(posters[page])}catch(e){status.textContent=e.message||'Не удалось скачать PNG.'}finally{if(dialog.isConnected)save.disabled=!posters.length}};dialog.querySelector('.timeline-dialog-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{token++;dialog.remove()},{once:true});dialog.showModal();generate();
+ if(!trips.length)return;const snapshot=trips.slice();const periods=[['','Все годы'],...[...new Set(snapshot.map(t=>t.year))].sort((a,b)=>b-a).map(y=>[String(y),String(y)])];const logo=fetch('./icon.svg?v=16').then(r=>r.ok?r.text():null).catch(()=>null);
+ openPosterPreview({title:'Моя история',description:'Хронология с датами, местами и фотографиями.',periods,generate:async period=>makeTimelinePosters({trips:snapshot.filter(t=>!period||String(t.year)===period),icon:await logo})});
 }
 
 function statsMarkup(){
