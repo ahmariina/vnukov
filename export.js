@@ -95,7 +95,7 @@ export async function makeTripPoster({icon,trip,svg=null,localCredit=false}){
  const facts=Boolean(locations.length||companion||trip.memories);
  if(facts){
   const inner=76,right=1024,blockH=(locations.length||companion?138:0)+(trip.memories?172:0);
-  fill(g,48,detailsY,984,Math.max(138,blockH),24,'#fffffff2');
+  fill(g,48,detailsY,984,Math.max(138,blockH),24,'#ffffff');
   let y=detailsY+25;
   if(locations.length){text(g,'МЕСТА',inner,y,19,MUTED,650);wrap(g,locations.join(' · '),inner,y+34,companion?610:910,32,INK,700,2);}
   if(companion){const x=locations.length?724:inner;text(g,'СПУТНИКИ',x,y,19,MUTED,650);wrap(g,companion,x,y+34,locations.length?280:900,28,INK,650,2);}
@@ -128,7 +128,7 @@ function timelineDate(t){
 function timelinePages(trips){
  const key=t=>String(timelineYear(t)).padStart(4,'0')+'-'+String(t.trip_month||Number((t.start_date||'').slice(5,7))||13).padStart(2,'0')+'-'+String(Number((t.start_date||'').slice(8,10))||32).padStart(2,'0');
  const sorted=trips.slice().sort((a,b)=>key(a).localeCompare(key(b))||String(a.title).localeCompare(String(b.title),'ru'));
- const pages=[];let page=[],height=0,last=null;for(const t of sorted){const y=timelineYear(t),cost=156+(y!==last?72:0);if(page.length&&(height+cost>1920||page.length>=10)){pages.push(page);page=[];height=0;last=null;}height+=156+(y!==last?72:0);page.push(t);last=y;}if(page.length)pages.push(page);return pages;
+ const pages=[];let page=[],height=0,last=null;for(const t of sorted){const y=timelineYear(t),cost=186+(y!==last?78:0);if(page.length&&(height+cost>1920||page.length>=10)){pages.push(page);page=[];height=0;last=null;}height+=186+(y!==last?78:0);page.push(t);last=y;}if(page.length)pages.push(page);return pages;
 }
 function timelineLine(g,x1,y1,x2,y2,color,width=1,dash=[]){g.save();g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.restore()}
 function timelineDot(g,x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
@@ -136,35 +136,37 @@ function timelineGrid(g,x,y,w,h){g.save();round(g,x,y,w,h,34);g.clip();g.transla
 export async function makeTimelinePosters({trips,icon}){
  if(!trips.length)throw Error('Добавьте хотя бы одно путешествие.');
  const pages=timelinePages(trips),years=trips.map(timelineYear),period=Math.min(...years)===Math.max(...years)?String(years[0]):Math.min(...years)+' — '+Math.max(...years);
- const results=[];
+ const results=[],normalized=s=>String(s||'').trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
  for(let pi=0;pi<pages.length;pi++){
   const list=pages[pi],groups=new Map();for(const t of list){const y=timelineYear(t);if(!groups.has(y))groups.set(y,[]);groups.get(y).push(t)}
-  const W=1080,H=232+groups.size*72+list.length*156+134,{canvas:c,g}=posterSurface(W,H);
+  const W=1080,H=215+groups.size*78+list.length*186+48,{canvas:c,g}=posterSurface(W,H);
   await drawBrandBackdrop(g,W,H);
-  fill(g,48,220,984,groups.size*72+list.length*156+26,26,'#fffffff2');
-  await smallBrand(g,icon,56,36);
-  text(g,'Хронология путешествий',56,135,57,INK,700);
-  
+  await smallBrand(g,icon,48,32);
+  fit(g,'Хронология путешествий',48,129,984,53,INK,720,40);
   const photos=await Promise.all(list.map(t=>t.cover?photo(t.cover).catch(()=>null):Promise.resolve(null)));const byTrip=new Map(list.map((t,i)=>[t.id,photos[i]]));
-  let y=240;const lineX=203;timelineLine(g,lineX,y+31,lineX,y+groups.size*72+list.length*156-78,'#bfcce0',1.5,[4,7]);
-  const normalized=s=>String(s||'').trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+  let y=215;
   for(const [year,items] of groups){
-   text(g,String(year),56,y+8,43,INK,650);timelineDot(g,lineX,y+31,5.5,'#8ba0bd');timelineLine(g,lineX+19,y+31,1024,y+31,'#dce4ef',1.25);y+=72;
-   for(const [j,t] of items.entries()){
-    timelineDot(g,lineX,y+67,6,'#ff6234');timelineLine(g,lineX+10,y+67,229,y+67,'#c7d4e5',1.2);
-    const img=byTrip.get(t.id),tx=246,available=img?529:772;
-    if(img)crop(g,img,814,y+7,210,126,12);
+   text(g,String(year),48,y+4,42,INK,700);
+   timelineLine(g,182,y+29,1032,y+29,'#ffffffa6',1.8);
+   const lineX=61,startY=y+64;
+   y+=78;
+   timelineLine(g,lineX,startY,lineX,y+(items.length-1)*186+83,'#ffffffbf',2,[5,8]);
+   for(const t of items){
+    timelineDot(g,lineX,y+83,7,'#fff');timelineDot(g,lineX,y+83,3,'#ec734f');
+    timelineLine(g,lineX+8,y+83,86,y+83,'#ffffffa6',1.5);
+    fill(g,86,y,946,168,18,'#ffffff');
+    const img=byTrip.get(t.id),tx=112,available=img?598:892;
+    if(img)crop(g,img,740,y+10,282,148,12);
     const date=timelineDate(t),name=t.title||'Путешествие';
-    if(date)fit(g,date,tx,y+12,available,22,MUTED,400,17);
-    fit(g,name,tx,date?y+42:y+24,available,37,INK,700,25);
     const locations=[...new Set((t.places||[]).filter(Boolean))].filter(p=>normalized(p)!==normalized(name)).join(' · ');
-    if(locations)fit(g,locations,tx,date?y+94:y+76,available,23,MUTED,400,18);
-    if(j<items.length-1)timelineLine(g,246,y+146,1024,y+146,'#dce4ef',1.1);
-    y+=156;
+    const titleY=date?y+55:locations?y+39:y+64;
+    if(date)fit(g,date,tx,y+23,available,22,MUTED,500,17);
+    fit(g,name,tx,titleY,available,39,INK,700,25);
+    if(locations)fit(g,locations,tx,titleY+51,available,24,MUTED,400,18);
+    y+=186;
    }
   }
-  
-  if(pages.length>1)rightText(g,String(pi+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0'),1024,H-32,18,'#34445c',500);
+  if(pages.length>1)rightText(g,String(pi+1).padStart(2,'0')+' / '+String(pages.length).padStart(2,'0'),1032,H-33,18,'#34445c',500);
   results.push({canvas:c,filename:'vnukov-timeline-'+period.replace(/[^0-9]+/g,'-')+(pages.length>1?'-'+(pi+1):'')+'.png'});
  }
  return results;

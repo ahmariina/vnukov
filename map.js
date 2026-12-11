@@ -1,4 +1,4 @@
-import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=27';
+import {makeMapPoster,makeTripPoster,openPosterPreview} from './export.js?v=28';
 // Vector geography: Natural Earth via world-atlas and bundled public hydrology; trip coordinates stay local.
 let version=0, cleanup=null, geographyPromise, hydroPromise;
 function hydro(){if(!hydroPromise){const files=[...Array.from({length:4},(_,i)=>'hydro-0-'+i),...Array.from({length:6},(_,i)=>'hydro-1-'+i)];hydroPromise=Promise.all(files.map(n=>fetch('./geo/'+n+'.json').then(r=>{if(!r.ok)throw Error('hydro data');return r.json()}))).then(parts=>parts.flatMap(p=>p.features)).catch(e=>{hydroPromise=null;throw e});}return hydroPromise;}
@@ -133,9 +133,9 @@ export function showTravelMap(root,trips,onTrip,{filter=true,route=false}={}){
  const shown=mode==='ru'?features.filter(f=>f===index.russia):features;
   const frequencyHues=[['#eee4fa','#a56be5'],['#fff0cf','#e8a82e'],['#e1edff','#5185eb'],['#ffe4d9','#f47851']];const frequencyColor=(n,f)=>{if(!n)return '#eef2f8';const id=String(index.info.get(f)?.code||f.id||f.properties?.name||'');const hash=[...id].reduce((a,ch)=>a*31+ch.charCodeAt(0),0)>>>0;const [pale,rich]=frequencyHues[hash%4],t=Math.min(1,Math.log2(Math.max(1,n))/3);return '#'+[1,3,5].map(i=>Math.round(parseInt(pale.slice(i,i+2),16)*(1-t)+parseInt(rich.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('')};
   for(const f of shown){const d=path(f);if(!d)continue;const n=countryVisits.get(f)?.size||0;const attrs={d,'vector-effect':'non-scaling-stroke'};
-   if(frequency)Object.assign(attrs,{fill:frequencyColor(n,f),stroke:'#b6c4d9','stroke-width':'.65'});
+   if(frequency){const shade=frequencyColor(n,f),outline=n?'#'+[1,3,5].map(i=>Math.round(parseInt(shade.slice(i,i+2),16)*.79).toString(16).padStart(2,'0')).join(''):'#b6c4d9';Object.assign(attrs,{fill:shade,stroke:outline,'stroke-width':n?'.9':'.65',style:'--country-outline:'+outline});}
    const land=svgEl('path',attrs);if(!route){land.setAttribute('class','country-path');land.setAttribute('role','button');land.setAttribute('aria-label',(index.info.get(f)?.name||f.properties?.name||'Страна')+' · '+visitLabel(n));if(n)land.setAttribute('tabindex','0');land.addEventListener('click',e=>{e.stopPropagation();if(!suppress)showCountry(f,countryAnchor(f,e))});land.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showCountry(f,countryAnchor(f))}});}lands.append(land);
-  }svg.append(lands);
+  }if(frequency){for(const node of Array.from(lands.children)){if(node.getAttribute('stroke-width')==='.9')lands.append(node);}}svg.append(lands);
  localLayer=svgEl('g',{'pointer-events':'none'});svg.append(localLayer);paintLocal();markerLayer=svgEl('g');svg.append(markerLayer);
  let points=coords.map(projection);if(mode==='ru'&&index.russia)points=path.bounds(index.russia);
  if(mode!=='world'&&points.length){const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2;const w=Math.min(1000,Math.max(route?(points.length>1?7:22):145,(Math.max(...xs)-Math.min(...xs))*(route?2:1.55),(Math.max(...ys)-Math.min(...ys))*(route?2.3:1.8)*1000/560));initial=[cx-w/2,cy-w*560/2000,w,w*560/1000]}else initial=[0,0,1000,560];
